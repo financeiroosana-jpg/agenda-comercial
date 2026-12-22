@@ -63,7 +63,7 @@ const clean=o=>{const{id,_d,_v,...r}=o;return JSON.parse(JSON.stringify(r))};
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(14))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
 /* aceita só registros no formato esperado */
-const RC=/^[0-9A-Z]{12}\d{2}$/,RD=/^\d{4}-\d\d-\d\d$/,RT=/^([01]\d|2[0-3]):[0-5]\d$/;
+const RC=/^([0-9A-Z]{12}\d{2}|\d{11})$/,RD=/^\d{4}-\d\d-\d\d$/,RT=/^([01]\d|2[0-3]):[0-5]\d$/;
 function norm(c,o){
   if(c==='cals'||c==='lists')return{...o,name:String(o.name||'Sem nome'),color:hex(o.color,'#003865')};
   o={...o,title:String(o.title||''),desc:String(o.desc||''),ex:Array.isArray(o.ex)?o.ex:[],rec:o.rec&&'dwmy'.includes(o.rec.f)?o.rec:null,forn:RC.test(o.forn)?o.forn:null};
@@ -406,7 +406,7 @@ function detH(x){
   const rt=i.rec?recText(i.rec,i.d1):'',ppl=i.guests||i.who||[],rm=!h&&!t&&i.remind!=null?(i.allDay?REMD:REM).find(r=>r[0]===i.remind)?.[1]:'';
   return`<div class="tpb">${w?`<button class="ib" data-x="edit" aria-label="Editar" title="Editar (E)">${ic('edit')}</button><button class="ib" data-x="dup" aria-label="Duplicar" title="Duplicar">${ic('content_copy')}</button><button class="ib" data-x="del" aria-label="Excluir" title="Excluir (Delete)">${ic('delete')}</button>`:''}<button class="ib" data-x="close" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>
   <div class="dr${x.done?' done':''}" style="${cv(x.color)}"><i class="sq"></i><div><h3>${esc(x.title)}</h3><small style="font-size:14px;color:inherit">${x.d1?esc(when(x)):'Sem data'}</small>${rt?`<small>${esc(rt)}</small>`:''}</div></div>
-  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>CNPJ ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${i.loc?R('location_on',link(i.loc)):''}${ppl.length?R('group',`${t?'Responsável':ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gs">${ppl.map(g=>`<span class="g1 ro">${face(g)}<span>${esc(gname(g))}</span></span>`).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${rm?R('notifications',rm):''}
+  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>${rot(i.forn)} ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${i.loc?R('location_on',link(i.loc)):''}${ppl.length?R('group',`${t?'Responsável':ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gs">${ppl.map(g=>`<span class="g1 ro">${face(g)}<span>${esc(gname(g))}</span></span>`).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${rm?R('notifications',rm):''}
   ${R(t?'task_alt':'calendar_today',h?esc(i.tipo):esc(t?listOf(i).name:calOf(i).name))}${x.tag?R('person',`Agenda de ${esc(x.tag)}`):''}
   ${t&&w?`<div class="ft"><button class="btn${x.done?'':' fill'}" data-x="ck">${x.done?'Marcar como não concluída':'Marcar como concluída'}</button></div>`:''}`;
 }
@@ -455,7 +455,7 @@ function timeRow(d,full){
 const ppl=(d,k,ph)=>`<input class="f" id="f-${k}" data-p="${k}" placeholder="${ph}" aria-label="${ph}" autocomplete="off"><div class="gs">${d[k].map((g,i)=>`<span class="g1">${face(g)}<span>${esc(gname(g))}</span><button data-x="rmg" data-v="${k}" data-n="${i}" aria-label="Remover ${esc(gname(g))}">${ic('close')}</button></span>`).join('')}</div>`;
 const LOJAS=['Matriz','Guarani','Vila Rosa','Mercado Roselândia','Frederico Linck','Jamaica','CD','Produção'];
 function rowsH(d,full){
-  const R=(i,h)=>`<div class="fr">${ic(i)}<div>${h}</div></div>`,tm=R('schedule',timeRow(d,full))+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>CNPJ ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome ou CNPJ" aria-label="Fornecedor: nome ou CNPJ" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
+  const R=(i,h)=>`<div class="fr">${ic(i)}<div>${h}</div></div>`,tm=R('schedule',timeRow(d,full))+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>${rot(d.forn)} ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome, CNPJ ou CPF" aria-label="Fornecedor: nome, CNPJ ou CPF" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
   if(d.kind==='t')return tm+R('task_alt',`<select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>`)+ds;
   const loc=R('location_on',`<input class="f" id="f-loc" data-f="loc" list="lojas" maxlength="300" placeholder="Adicionar local" aria-label="Local" autocomplete="off" value="${esc(d.loc)}"><datalist id="lojas">${LOJAS.map(l=>`<option value="${l}">`).join('')}</datalist>`),
   cal=R('calendar_today',`<div class="fl"><select class="f" id="f-cal" data-x="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(d).id)).join('')}</select><button class="f" id="f-color" data-x="color" aria-label="Cor do evento" title="Cor do evento"><span style="${cv(hex(d.color,calOf(d).color))};display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--c);vertical-align:-3px"></span></button></div>`);
@@ -485,10 +485,10 @@ function openForm(d,rect,full){
   const poe=c=>{if(!c||ED!==E)return;if(sug)closePop(sug);d.forn=c;d.fq='';d.dirty=1;draw()};
   const sugere=()=>{
     if(sug)closePop(sug);const v=(d.fq||'').trim(),i=$('#f-forn',root);if(!v||!i)return;
-    sug=menu(i,[...achaForn(v).slice(0,6).map((f,n)=>({html:`<button class="mi" role="menuitem" data-i="${n}"><span>${esc(f.razao)}<small>${fmtC(f.cnpj)}</small></span></button>`,f:()=>poe(f.cnpj)})),{t:cnpjOk(soCnpj(v))?'Cadastrar '+fmtC(v):'Cadastrar fornecedor',ic:'add',f:()=>cadForn(v).then(poe)}],{keep:true,onclose(){sug=null}});
+    sug=menu(i,[...achaForn(v).slice(0,6).map((f,n)=>({html:`<button class="mi" role="menuitem" data-i="${n}"><span>${esc(f.razao)}<small>${fmtC(f.cnpj)}</small></span></button>`,f:()=>poe(f.cnpj)})),{t:docOk(soCnpj(v))?'Cadastrar '+fmtC(v):'Cadastrar fornecedor',ic:'add',f:()=>cadForn(v).then(poe)}],{keep:true,onclose(){sug=null}});
   };
   E.save=async()=>{
-    d.err='';if(sug)closePop(sug);if(d.fq?.trim()&&!d.forn){if(FORN.has(soCnpj(d.fq)))d.forn=soCnpj(d.fq);else d.err='Escolha o fornecedor na lista ou cadastre pelo CNPJ.'}if(d.forn&&!d.title.trim())d.title=fnome(d.forn);const gv=$('#f-guests',root)?.value.trim();if(gv&&!d.guests.some(o=>o.n===gv))d.guests.push({n:gv});if(d.kind==='e'){if(d.allDay?d.d2<d.d1:abs(d.d2,d.t2)<=abs(d.d1,d.t1))d.err='O término precisa ser depois do início.'}
+    d.err='';if(sug)closePop(sug);if(d.fq?.trim()&&!d.forn){if(FORN.has(soCnpj(d.fq)))d.forn=soCnpj(d.fq);else d.err='Escolha o fornecedor na lista ou cadastre pelo CNPJ ou CPF.'}if(d.forn&&!d.title.trim())d.title=fnome(d.forn);const gv=$('#f-guests',root)?.value.trim();if(gv&&!d.guests.some(o=>o.n===gv))d.guests.push({n:gv});if(d.kind==='e'){if(d.allDay?d.d2<d.d1:abs(d.d2,d.t2)<=abs(d.d1,d.t1))d.err='O término precisa ser depois do início.'}
     if(d.kind==='t'&&!d.title.trim())d.err='Dê um título para a tarefa.';if(d.err)return draw();
     const b=$('[data-x=save]',root);b.disabled=true;
     if(d.rec?.f==='w'&&d.rec.wd?.length&&!d.rec.wd.includes(dow(d.d1))&&!d.src){let n=1;while(!d.rec.wd.includes(dow(add(d.d1,n))))n++;d.d1=add(d.d1,n);if(d.kind==='e')d.d2=add(d.d2,n)}
@@ -537,13 +537,16 @@ async function custom(d){
   });
 }
 
-/* ---------- fornecedores: cadastro único da empresa. O CNPJ fica sem pontos, com 14 caracteres, como no Sysmo ---------- */
+/* ---------- fornecedores: cadastro único da empresa. O CNPJ (14 caracteres) ou o CPF do produtor (11) fica sem pontos, como no Sysmo ---------- */
 const TIPOS=['Vendedor','Financeiro','Entrega'];
 let FORN=new Map(),CONT=[],fSeq=0;
 const TELAS=new Set(); /* janelas abertas que se redesenham quando o cadastro muda */
 const soCnpj=s=>String(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,14);
-const fmtC=s=>{const c=soCnpj(s);return c.slice(0,2)+(c.length>2?'.'+c.slice(2,5):'')+(c.length>5?'.'+c.slice(5,8):'')+(c.length>8?'/'+c.slice(8,12):'')+(c.length>12?'-'+c.slice(12):'')};
-const cnpjOk=c=>{if(!RC.test(c)||/^(.)\1{13}$/.test(c))return false;const v=[...c].map(x=>x.charCodeAt(0)-48),dg=n=>{let s=0;for(let i=n-1,p=2;i>=0;i--,p=p===9?2:p+1)s+=v[i]*p;s%=11;return s<2?0:11-s};return dg(12)===v[12]&&dg(13)===v[13]};
+/* até 11 números, formato de CPF; daí em diante, de CNPJ */
+const fmtC=s=>{const c=soCnpj(s);if(/^\d{0,11}$/.test(c))return c.slice(0,3)+(c.length>3?'.'+c.slice(3,6):'')+(c.length>6?'.'+c.slice(6,9):'')+(c.length>9?'-'+c.slice(9):'');return c.slice(0,2)+(c.length>2?'.'+c.slice(2,5):'')+(c.length>5?'.'+c.slice(5,8):'')+(c.length>8?'/'+c.slice(8,12):'')+(c.length>12?'-'+c.slice(12):'')};
+const cnpjOk=c=>{if(!RC.test(c)||c.length!==14||/^(.)\1{13}$/.test(c))return false;const v=[...c].map(x=>x.charCodeAt(0)-48),dg=n=>{let s=0;for(let i=n-1,p=2;i>=0;i--,p=p===9?2:p+1)s+=v[i]*p;s%=11;return s<2?0:11-s};return dg(12)===v[12]&&dg(13)===v[13]};
+const cpfOk=c=>{if(!/^\d{11}$/.test(c)||/^(.)\1{10}$/.test(c))return false;const dg=n=>{let s=0;for(let i=0;i<n;i++)s+=c[i]*(n+1-i);return s*10%11%10};return dg(9)===+c[9]&&dg(10)===+c[10]};
+const docOk=c=>cnpjOk(c)||cpfOk(c),rot=c=>c.length===11?'CPF':'CNPJ',rotN=c=>c.length===11?'nome':'razão social';
 /* telefone: só números com DDD; tira o 55 de quem cola com o código do país */
 const soFone=s=>{s=String(s||'').trim();let f=s.replace(/\D/g,'').replace(/^0+/,'');if((s[0]==='+'||!s.includes('('))&&f.length>11&&f.startsWith('55'))f=f.slice(2);return f.slice(0,11)};
 const fmtF=s=>{if(/^\s*\+/.test(s)&&String(s).replace(/\D/g,'').length<12)return s;const f=soFone(s),k=f.length>10?7:6;return f.length<3?f:`(${f.slice(0,2)}) ${f.slice(2,k)}${f.length>k?'-'+f.slice(k):''}`};
@@ -571,15 +574,15 @@ function lerC(d){
   return{l};
 }
 async function cadForn(txt=''){
-  let fim=null;txt=txt.trim();const num=/^[\d.\/\s-]+$/.test(txt)||cnpjOk(soCnpj(txt));
-  await dlg(`<h3>Cadastrar fornecedor</h3><label class="cp">CNPJ<input class="f" id="fo-c" maxlength="20" autocomplete="off" spellcheck="false" placeholder="00.000.000/0000-00" value="${num?esc(fmtC(txt)):''}"></label><p id="fo-i" role="status"></p><label class="cp">Razão social<input class="f" id="fo-r" maxlength="150" autocomplete="off" value="${num?'':esc(txt)}"></label><div class="cp" style="margin-bottom:6px">Contatos (opcional)</div><div id="fo-l">${linhaC()}</div><button class="btn" data-x="mais">${ic('add')}Outro contato</button><div class="err" id="fo-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="salva">Salvar</button></div>`,d=>{
+  let fim=null;txt=txt.trim();const num=/^[\d.\/\s-]+$/.test(txt)||docOk(soCnpj(txt));
+  await dlg(`<h3>Cadastrar fornecedor</h3><label class="cp">CNPJ ou CPF<input class="f" id="fo-c" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Digite os números" value="${num?esc(fmtC(txt)):''}"></label><p id="fo-i" role="status"></p><label class="cp">Razão social ou nome<input class="f" id="fo-r" maxlength="150" autocomplete="off" value="${num?'':esc(txt)}"></label><div class="cp" style="margin-bottom:6px">Contatos (opcional)</div><div id="fo-l">${linhaC()}</div><button class="btn" data-x="mais">${ic('add')}Outro contato</button><div class="err" id="fo-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="salva">Salvar</button></div>`,d=>{
     d.className='largo';const C=$('#fo-c',d),R=$('#fo-r',d),I=$('#fo-i',d),er=t=>{$('#fo-e',d).textContent=t||''},msc=()=>$$('[data-c=fone]',d).forEach(i=>{if(!i.dataset.m){i.dataset.m=1;mascara(i,fmtF)}});
     let tk=0,auto='',ult='';mascara(C,fmtC);msc();
     const info=(t,al)=>{I.textContent=t;I.className=al?'alerta':''};
     const olha=async()=>{
       const c=soCnpj(C.value);if(c===ult)return;ult=c;const n=++tk;if(auto&&R.value===auto)R.value='';auto='';er('');
-      if(c.length<14)return info('');if(!cnpjOk(c))return info('CNPJ inválido. Confira os números.',1);
-      if(FORN.has(c)){R.value=auto=fnome(c);return info('Este fornecedor já está cadastrado.')}
+      if(c.length<14&&!cpfOk(c))return info('');if(!docOk(c))return info('CNPJ inválido. Confira os números.',1);
+      if(FORN.has(c)){R.value=auto=fnome(c);return info('Este fornecedor já está cadastrado.')}if(c.length===11)return info('CPF de produtor: digite o nome.');
       info('Buscando a razão social…');let r=null,f=false;try{r=await buscaCnpj(c)}catch{f=true}if(n!==tk||!d.open)return;
       if(!r)return info(f?'A busca na internet não respondeu. Digite a razão social.':'CNPJ não encontrado na internet. Confira ou digite a razão social.',1);
       R.value=auto=r.razao;const on=!r.sit||/^ativa$/i.test(r.sit);info([on?'Ativa na Receita':'Atenção: situação na Receita é '+r.sit,r.lugar].filter(Boolean).join(' · '),!on);
@@ -589,7 +592,7 @@ async function cadForn(txt=''){
       const b=e.target.closest('[data-x]');if(!b)return;
       if(b.dataset.x==='mais'){$('#fo-l',d).insertAdjacentHTML('beforeend',linhaC());msc();$$('[data-c=nome]',d).at(-1).focus();return}
       if(b.dataset.x!=='salva')return;
-      const c=soCnpj(C.value),razao=R.value.replace(/\s+/g,' ').trim(),{l,er:ec}=lerC(d),m=!cnpjOk(c)?'Confira o CNPJ.':razao.length<2?'Digite a razão social.':ec;er(m);if(m)return;
+      const c=soCnpj(C.value),razao=R.value.replace(/\s+/g,' ').trim(),{l,er:ec}=lerC(d),m=!docOk(c)?'Confira o CNPJ ou CPF.':razao.length<2?'Digite '+(c.length===11?'o nome.':'a razão social.'):ec;er(m);if(m)return;
       b.disabled=true;
       if(!FORN.has(c)){const{error}=await sb.from('fornecedores').insert({cnpj:c,razao});if(error&&error.code!=='23505'){er(erro(error,'Não foi possível salvar. Confira a conexão e tente de novo.'));b.disabled=false;return}if(!error)FORN.set(c,{cnpj:c,razao,criado_por:ME.id})}
       if(l.length){const{error}=await sb.from('contatos').insert(l.map(o=>({...o,fornecedor:c})));if(error){er('O fornecedor foi salvo, mas o contato não. '+erro(error,'Confira a conexão e tente de novo.'));b.disabled=false;loadForn().catch(()=>{});return}}
@@ -616,7 +619,7 @@ const certeza=(h,p,b)=>dlg(`<h3>${h}</h3><p>${p}</p><div class="ft"><button clas
 function ficha(c){
   return dlg('',d=>{
     d.className='largo';let av='',ok=true;const diz=(t,b=true)=>{av=t;ok=b;draw()};
-    const draw=()=>{const l=contatosDe(c);d.innerHTML=`<h3>${esc(fnome(c))}</h3><p>CNPJ ${fmtC(c)}</p><div class="lista">${l.map(o=>`<div class="pl"><div><b>${esc(o.nome)}</b><small>${esc(o.tipo)}</small></div>${wa(o.fone)}<button class="ib s" data-ec="${esc(o.id)}" aria-label="Opções de ${esc(o.nome)}" title="Opções">${ic('more_vert')}</button></div>`).join('')||'<p>Nenhum contato cadastrado.</p>'}</div><div class="err${ok?' ok':''}" role="status">${esc(av)}</div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Adicionar contato</button><button class="btn fill" data-r="">Fechar</button></div>`};
+    const draw=()=>{const l=contatosDe(c);d.innerHTML=`<h3>${esc(fnome(c))}</h3><p>${rot(c)} ${fmtC(c)}</p><div class="lista">${l.map(o=>`<div class="pl"><div><b>${esc(o.nome)}</b><small>${esc(o.tipo)}</small></div>${wa(o.fone)}<button class="ib s" data-ec="${esc(o.id)}" aria-label="Opções de ${esc(o.nome)}" title="Opções">${ic('more_vert')}</button></div>`).join('')||'<p>Nenhum contato cadastrado.</p>'}</div><div class="err${ok?' ok':''}" role="status">${esc(av)}</div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Adicionar contato</button><button class="btn fill" data-r="">Fechar</button></div>`};
     d.addEventListener('click',async e=>{
       if(e.target.closest('[data-x=novo]')){if(await cadContato(c))diz('Contato salvo.');return}
       const b=e.target.closest('[data-ec]'),o=b&&CONT.find(i=>i.id===b.dataset.ec);if(!o)return;
@@ -629,16 +632,16 @@ function verForn(c){closeAll();$$('dialog[open]').forEach(d=>d.close());Q=fmtC(c
 /* os três pontinhos do fornecedor */
 function fornMenu(b,c,o={}){
   const f=FORN.get(c),diz=o.diz||snack;if(!f)return snack('Este fornecedor não está mais no cadastro.');
-  menu(b,[{t:'Contatos e WhatsApp',ic:'chat',f:()=>ficha(c)},...(o.form?[]:[{t:'Ver compromissos',ic:'event',f:()=>verForn(c)}]),{t:'Copiar CNPJ',ic:'content_copy',f(){navigator.clipboard.writeText(c).then(()=>diz('CNPJ copiado'),()=>diz('Não foi possível copiar. O CNPJ é '+fmtC(c)))}},'-',
-    {t:'Corrigir razão social',ic:'edit',async f(){const n=await nameDlg('Corrigir razão social',{name:f.razao},0,150);if(!n||n.name===f.razao)return;const razao=n.name.replace(/\s+/g,' '),{data,error}=await sb.from('fornecedores').update({razao}).eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error||!data.length?erro(error,'Não foi possível corrigir. Tente de novo.'):'Razão social corrigida');o.depois?.()}},
+  menu(b,[{t:'Contatos e WhatsApp',ic:'chat',f:()=>ficha(c)},...(o.form?[]:[{t:'Ver compromissos',ic:'event',f:()=>verForn(c)}]),{t:'Copiar '+rot(c),ic:'content_copy',f(){navigator.clipboard.writeText(c).then(()=>diz(rot(c)+' copiado'),()=>diz(`Não foi possível copiar. O ${rot(c)} é ${fmtC(c)}`))}},'-',
+    {t:'Corrigir '+rotN(c),ic:'edit',async f(){const n=await nameDlg('Corrigir '+rotN(c),{name:f.razao},0,150);if(!n||n.name===f.razao)return;const razao=n.name.replace(/\s+/g,' '),{data,error}=await sb.from('fornecedores').update({razao}).eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error||!data.length?erro(error,'Não foi possível corrigir. Tente de novo.'):c.length===11?'Nome corrigido':'Razão social corrigida');o.depois?.()}},
     ...(master()&&!o.form?[{t:'Excluir fornecedor',ic:'delete',async f(){if(!await certeza(`Excluir ${esc(fnome(c))}?`,'O fornecedor e os contatos dele somem para todos.','Excluir'))return;const{data,error}=await sb.from('fornecedores').delete().eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error?erro(error,'Não foi possível excluir. Tente de novo.'):data.length?'Fornecedor excluído':'Este fornecedor está em algum compromisso e não pode ser excluído.')}}]:[])],{end:true,host:b.closest('dialog')||undefined});
 }
 /* consulta: no formulário, clicar no nome escolhe; pela engrenagem, abre os contatos */
 async function fornecedores(pick){
   let fim=null;
-  await dlg(`<h3>${pick?'Escolher fornecedor':'Fornecedores'}</h3><input class="f" id="fs-q" type="search" autocomplete="off" placeholder="Nome ou CNPJ" aria-label="Procurar fornecedor por nome ou CNPJ"><div class="lista" id="fs-l"></div><div class="err ok" id="fs-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Cadastrar fornecedor</button><button class="btn" data-r="">Fechar</button></div>`,d=>{
+  await dlg(`<h3>${pick?'Escolher fornecedor':'Fornecedores'}</h3><input class="f" id="fs-q" type="search" autocomplete="off" placeholder="Nome, CNPJ ou CPF" aria-label="Procurar fornecedor por nome, CNPJ ou CPF"><div class="lista" id="fs-l"></div><div class="err ok" id="fs-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Cadastrar fornecedor</button><button class="btn" data-r="">Fechar</button></div>`,d=>{
     d.className='largo';const q=$('#fs-q',d),diz=t=>{$('#fs-av',d).textContent=t};
-    const draw=()=>{const l=achaForn(q.value);$('#fs-l',d).innerHTML=l.slice(0,60).map(f=>{const n=contatosDe(f.cnpj).length;return`<div class="pl"><button class="fo" data-f="${f.cnpj}"><b>${esc(f.razao)}</b><small>${fmtC(f.cnpj)}${n?` · ${n} ${n>1?'contatos':'contato'}`:''}</small></button><button class="ib" data-fm="${f.cnpj}" aria-label="Opções de ${esc(f.razao)}" title="Opções">${ic('more_vert')}</button></div>`}).join('')+(l.length>60?`<p>Mostrando 60 de ${l.length}. Digite o nome ou o CNPJ para achar os outros.</p>`:'')||`<p style="padding:14px 2px">${FORN.size?'Nenhum fornecedor encontrado.':'Nenhum fornecedor cadastrado ainda.'}</p>`};
+    const draw=()=>{const l=achaForn(q.value);$('#fs-l',d).innerHTML=l.slice(0,60).map(f=>{const n=contatosDe(f.cnpj).length;return`<div class="pl"><button class="fo" data-f="${f.cnpj}"><b>${esc(f.razao)}</b><small>${fmtC(f.cnpj)}${n?` · ${n} ${n>1?'contatos':'contato'}`:''}</small></button><button class="ib" data-fm="${f.cnpj}" aria-label="Opções de ${esc(f.razao)}" title="Opções">${ic('more_vert')}</button></div>`}).join('')+(l.length>60?`<p>Mostrando 60 de ${l.length}. Digite o nome, o CNPJ ou o CPF para achar os outros.</p>`:'')||`<p style="padding:14px 2px">${FORN.size?'Nenhum fornecedor encontrado.':'Nenhum fornecedor cadastrado ainda.'}</p>`};
     const abre=c=>{if(pick){fim=c;d.close()}else ficha(c)};
     q.addEventListener('input',()=>{diz('');draw()});
     q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const l=achaForn(q.value);if(q.value.trim()&&l.length)abre(l[0].cnpj)}});
