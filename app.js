@@ -158,6 +158,8 @@ function pack(segs){
   if(cl.length)flush();return segs;
 }
 const viewDays=()=>S.view==='d'?[S.date]:S.view==='u'?[1,2,3,4,5].map(i=>add(S.date,i-dow(S.date))):S.view==='4'?[0,1,2,3].map(i=>add(S.date,i)):[0,1,2,3,4,5,6].map(i=>add(wkStart(S.date),i)).filter(d=>S.weekend||dow(d)%6);
+/* primeiro e último dia que a visão atual mostra */
+const faixa=()=>{const d=S.date,f=d.slice(0,8)+'01',v=viewDays();return S.view==='m'?[wkStart(f),add(wkStart(add(addM(f,1),-1)),6)]:S.view==='y'?[d.slice(0,4)+'-01-01',d.slice(0,4)+'-12-31']:S.view==='p'?[d,add(addM(d,1),-1)]:[v[0],v.at(-1)]};
 
 function vGrid(){
   const days=viewDays(),n=days.length,T=today(),all=inst(days[0],days[n-1]),bars=all.filter(x=>x.bar),timed=all.filter(x=>!x.bar),L=lanes(bars,days);
@@ -481,10 +483,12 @@ function openForm(d,rect,full){
     if(d.kind==='t'&&!d.title.trim())d.err='Dê um título para a tarefa.';if(d.err)return draw();
     const b=$('[data-x=save]',root);b.disabled=true;
     if(d.rec?.f==='w'&&d.rec.wd?.length&&!d.rec.wd.includes(dow(d.d1))&&!d.src){let n=1;while(!d.rec.wd.includes(dow(add(d.d1,n))))n++;d.d1=add(d.d1,n);if(d.kind==='e')d.d2=add(d.d2,n)}
-    const body=cid(d),t=d.kind==='t',C=t?'tasks':'events';let ok;
-    if(d.src)ok=await applyEdit(d.src,body,t?'Tarefa salva':'Evento salvo',JSON.stringify(body.rec)!==JSON.stringify(body.d1&&d.src.d1?shiftRec(JSON.parse(d.r0),diff(d.src.d1,body.d1)):JSON.parse(d.r0)));
-    else ok=await commit([[C,newId(),{...body,ex:[],...(t?{done:{}}:{})}]],t?'Tarefa salva':'Evento salvo');
-    if(ok){if(t)S.llist=d.list;else S.lcal=d.cal;if(!d.src&&!t)delete S.hide[d.cal];if(!d.src&&t)delete S.hide._t;save();E.close()}else b.disabled=false;
+    const body=cid(d),t=d.kind==='t',C=t?'tasks':'events',[fa,fb]=faixa();let ok;
+    /* salvou numa data fora da tela: avisa a data e leva a agenda até lá */
+    const fora=S.mode==='cal'&&!Q&&body.d1&&(body.d1>fb||!body.rec&&(body.d2||body.d1)<fa),msg=(t?'Tarefa salva':'Evento salvo')+(fora?` em ${dShort(body.d1)}`:'');
+    if(d.src)ok=await applyEdit(d.src,body,msg,JSON.stringify(body.rec)!==JSON.stringify(body.d1&&d.src.d1?shiftRec(JSON.parse(d.r0),diff(d.src.d1,body.d1)):JSON.parse(d.r0)));
+    else ok=await commit([[C,newId(),{...body,ex:[],...(t?{done:{}}:{})}]],msg);
+    if(ok){if(t)S.llist=d.list;else S.lcal=d.cal;if(!d.src&&!t)delete S.hide[d.cal];if(!d.src&&t)delete S.hide._t;save();E.close();if(fora)go(body.d1)}else b.disabled=false;
   };
   const addG=(k,g)=>{if(!d[k].some(o=>g.id?o.id===g.id:o.n===g.n))d[k].push(g);d.dirty=1;if(sug)closePop(sug);draw()};
   root.addEventListener('input',e=>{const t=e.target;if(t.dataset.f){d[t.dataset.f]=t.value;d.dirty=1;if(t.dataset.f==='title'&&!full){const g=$('.ghost b,.ghost .tt');if(g)g.textContent=t.value||'(Sem título)'}}if(t.dataset.p)d.dirty=1});
