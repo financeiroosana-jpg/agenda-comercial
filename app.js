@@ -1,5 +1,5 @@
 /* Agenda Rede Osana (site com login, dados no Supabase).
-   Cada pessoa lê e grava só os próprios itens; o assistente também lê os do responsável, sem alterar; o master lê os de todos. Quem garante isso é o banco (banco.sql), não esta tela.
+   Cada pessoa lê e grava só os próprios itens; assistente e responsável também leem os itens um do outro, sem alterar; o master lê os de todos. Quem garante isso é o banco (banco.sql), não esta tela.
    Tipos de item: cals (agendas), lists (listas de tarefas), events, tasks. "_d" é o dono e "_v" a versão, só em memória.
    Datas são texto local AAAA-MM-DD e horas HH:MM (horário de Brasília); nada passa por UTC. */
 {
@@ -52,9 +52,9 @@ const save=()=>{try{const{date,...r}=S;if(innerWidth<=900)delete r.noside;localS
 const DB={cals:[],lists:[],events:[],tasks:[]};
 let sb=null,ME={id:null},PES=[],VIN=[],Q='',INST=new Map(),ED=null,drag=null,noClick=false,allOpen=false,fresh=true;
 const canW=()=>!!ME.id,own=o=>!o._d||o._d===ME.id,master=()=>ME.papel==='master';
-/* vínculos: o assistente vê a agenda do responsável mas não altera nada nela */
-const resp=(id=ME.id)=>VIN.filter(v=>v.assistente===id).map(v=>v.responsavel),assi=(id=ME.id)=>VIN.filter(v=>v.responsavel===id).map(v=>v.assistente),nomes=ids=>ids.map(i=>pes(i)?.nome).filter(Boolean).join(', ');
-const pes=id=>PES.find(p=>p.id===id),team=()=>PES.filter(p=>p.id!==ME.id&&(master()||resp().includes(p.id))),pcor=id=>hex(pes(id)?.cor,'#616161'),tagOf=o=>own(o)?'':pes(o._d)?.nome||'Equipe';
+/* vínculos: assistente e responsável veem a agenda um do outro, mas nenhum altera nada na do outro */
+const resp=(id=ME.id)=>VIN.filter(v=>v.assistente===id).map(v=>v.responsavel),assi=(id=ME.id)=>VIN.filter(v=>v.responsavel===id).map(v=>v.assistente),liga=id=>resp().includes(id)||assi().includes(id),nomes=ids=>ids.map(i=>pes(i)?.nome).filter(Boolean).join(', ');
+const pes=id=>PES.find(p=>p.id===id),team=()=>PES.filter(p=>p.id!==ME.id&&(master()||liga(p.id))),pcor=id=>hex(pes(id)?.cor,'#616161'),tagOf=o=>own(o)?'':pes(o._d)?.nome||'Equipe';
 const cals=()=>{const l=DB.cals.filter(own);return l.length?l:[{id:'c-'+ME.id,name:'Minha agenda',color:'#003865'}]};
 const lists=()=>{const l=DB.lists.filter(own);return l.length?l:[{id:'l-'+ME.id,name:'Minhas tarefas'}]};
 const calOf=e=>own(e)?cals().find(c=>c.id===e.cal)||cals()[0]:DB.cals.find(c=>c.id===e.cal&&c._d===e._d)||{id:'',name:'Agenda',color:'#616161'};
@@ -249,7 +249,8 @@ function visual(){
 function side(){  const row=(at,id,name,c,on,more)=>`<div class="cal"><label style="${cv(c)}"><input type="checkbox" id="${at}-${esc(id)}" data-${at}="${esc(id)}"${on?' checked':''}><span>${esc(name)}</span></label>${more||''}</div>`;
   const opc=(at,id,name)=>`<button class="ib s" data-${at}="${esc(id)}" aria-label="Opções de ${esc(name)}">${ic('more_vert')}</button>`,tc=hex(S.tcolor,'#3f51b5');
   const criar=`<button class="criar" id="criar" data-a="new" aria-haspopup="menu">${ic('add')}Criar${ic('arrow_drop_down')}</button>`;
-  const equipe=!master()&&!team().length?'':`<div class="sh"><span>${master()?'Equipe':'Sou assistente de'}</span>${team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${team().map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`;
+  const gr=master()?[['Equipe',team()]]:[['Sou assistente de',team().filter(p=>resp().includes(p.id))],['Meus assistentes',team().filter(p=>!resp().includes(p.id))]].filter(g=>g[1].length);
+  const equipe=gr.map(([nome,l],n)=>`<div class="sh"><span>${nome}</span>${!n&&team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${l.map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`).join('');
   if(S.mode==='tasks')return criar+`<div class="sh"><span>Minhas listas</span><button class="ib s" data-a="newlist" aria-label="Criar lista" title="Criar lista">${ic('add')}</button></div>${lists().map(l=>row('list',l.id,l.name,tc,!S.lhide[l.id])).join('')}${equipe}`;
   return criar+mini(miniM,S.date)+`<div class="sh"><span>Minhas agendas</span><button class="ib s" data-a="newcal" aria-label="Criar agenda" title="Criar agenda">${ic('add')}</button></div>${cals().map(c=>row('cal',c.id,c.name,c.color,!S.hide[c.id],opc('cm',c.id,c.name))).join('')}${row('cal','_t','Tarefas',tc,!S.hide._t,opc('cm','_t','Tarefas'))}${equipe}<div class="sh"><span>Outras agendas</span></div>${row('cal','_h','Feriados e datas do varejo','#0b8043',!S.hide._h)}`;
 }
@@ -278,8 +279,8 @@ const gname=g=>String(g?.n||''),face=g=>`<span class="av">${esc(gname(g).charAt(
 const TCH=new Map(); /* itens mexidos durante uma leitura completa: a leitura não pode desfazê-los */
 const ord=()=>{for(const c of['cals','lists'])DB[c].sort((a,b)=>(a.o||0)-(b.o||0))};
 function row2(r){return norm(r.tipo,{...r.dados,id:r.id,_d:r.dono,_v:Date.parse(r.atualizado_em)||0})}
-/* além da trava do banco: esta tela só mostra itens da própria pessoa, do responsável ou, para o master, de todos */
-const vejo=d=>d===ME.id||master()||resp().includes(d);
+/* além da trava do banco: esta tela só mostra itens da própria pessoa, de quem está vinculado a ela ou, para o master, de todos */
+const vejo=d=>d===ME.id||master()||liga(d);
 function aplica(r){
   if(!DB[r.tipo]||!vejo(r.dono))return;const l=DB[r.tipo],i=l.findIndex(o=>o.id===r.id),o=row2(r);if(!o||(i>=0&&l[i]._v>o._v))return;
   TCH.set(r.id,performance.now());if(o.forn!==l[i]?.forn)fornMudou();DB[r.tipo]=i<0?[...l,o]:l.map((x,n)=>n===i?o:x);ord();refresh();
@@ -729,9 +730,9 @@ async function mudaAcesso(id,papel,rs){
   if(error)return erro(error,'Não foi possível mudar o acesso. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
-const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Vai ver a agenda de quem for marcado, sem poder alterar nada nela.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
+const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Quem for marcado e ${esc(p.nome)} passam a ver a agenda um do outro, sem poder alterar.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
 function pessoas(){
-  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> vê também a do responsável, sem alterar. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
+  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> e responsável veem também a agenda um do outro, sem alterar. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
     d.className='largo';let sig='';
     const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
     const draw=f=>{
@@ -789,7 +790,7 @@ function pesMenu(b,id){
 }
 async function assistentes(id){
   const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente em Configurações > Pessoas e acessos.');
-  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado vê esta agenda, sem poder alterar nada nela. As demais agendas continuam fechadas para ele.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
+  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado e ${esc(pes(id).nome)} passam a ver a agenda um do outro, sem poder alterar. As demais agendas continuam fechadas para eles.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
   if(!v)return;const nv=v.filter(a=>!at.has(a)),sai=[...at].filter(a=>!v.includes(a));if(!nv.length&&!sai.length)return;
   let e=null;if(nv.length)e=(await sb.from('vinculos').insert(nv.map(a=>({assistente:a,responsavel:id})))).error;
   for(const a of sai)if(!e)e=(await sb.from('vinculos').delete().eq('responsavel',id).eq('assistente',a)).error;
