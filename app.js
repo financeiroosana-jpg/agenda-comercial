@@ -1,4 +1,4 @@
-/* Agenda Comercial — Rede Osana (site com login, dados no Supabase).
+/* Agenda Rede Osana (site com login, dados no Supabase).
    Cada pessoa lê e grava só os próprios itens; o assistente também lê os do responsável, sem alterar; o master lê os de todos. Quem garante isso é o banco (banco.sql), não esta tela.
    Tipos de item: cals (agendas), lists (listas de tarefas), events, tasks. "_d" é o dono e "_v" a versão, só em memória.
    Datas são texto local AAAA-MM-DD e horas HH:MM (horário de Brasília); nada passa por UTC. */
@@ -141,7 +141,8 @@ const lateTasks=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1&&x.d1<to
 const reg=x=>(INST.set(x.k,x),x);
 const ttl=x=>x.title+(x.tag?' · '+x.tag:'');
 const st=x=>(x.done?' done':x.past?' past':'')+(x.kind==='g'?' ghost':'')+(x.kind==='t'?' tk':'')+(drag?.moved&&drag.x?.k===x.k?' drag':'');
-const tic=x=>x.kind==='t'?ic(x.done?'check_circle':'radio_button_unchecked'):'';
+/* bolinha da tarefa: clicar nela conclui direto no calendário; no resto da tarefa, abre os detalhes */
+const tic=x=>{if(x.kind!=='t')return'';const i=ic(x.done?'check_circle':'radio_button_unchecked');return own(x.it)?`<span class="tck" data-ck="${esc(x.k)}" title="${x.done?'Marcar como não concluída':'Marcar como concluída'}">${i}</span>`:i};
 const when=x=>x.allDay?(x.d1===x.d2?dLong(x.d1):`${dShort(x.d1)} – ${dShort(x.d2)}`):x.kind==='t'?`${dLong(x.d1)}, ${x.t1}`:x.d1===x.d2?`${dLong(x.d1)}, ${x.t1} – ${x.t2}`:`${dShort(x.d1)}, ${x.t1} – ${dShort(x.d2)}, ${x.t2}`;
 const lbl=x=>esc(`${x.kind==='t'?(x.done?'Tarefa concluída: ':'Tarefa: '):''}${ttl(x)}, ${when(x)}`);
 function barH(x,style='',cl,cr){reg(x);const dot=!x.bar;return`<button class="ev bar${dot?' dotted':''}${st(x)}${cl?' cl':''}${cr?' cr':''}" data-k="${esc(x.k)}" style="${cv(x.color)};${style}" aria-label="${lbl(x)}">${tic(x)}${dot?`<small>${x.t1}</small><span class="tt">${esc(ttl(x))}</span>`:`<span class="tt">${!x.allDay&&!cl?x.t1+' ':''}${esc(ttl(x))}</span>`}</button>`}
@@ -195,7 +196,7 @@ function vYear(){
 }
 function listH(xs,from,to){
   const by={};for(const x of xs){const a=from&&x.d1<from?from:x.d1,b=to&&x.e>to?to:x.e;for(let d=a,n=0;d<=b&&n<62;d=add(d,1),n++)(by[d]??=[]).push(x)}
-  return Object.keys(by).sort().map(d=>`<div class="ld${d===today()?' td':''}"><div class="d"><button data-go="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button>${cap(fm(d))}${sameY(d)?'':' '+d.slice(0,4)}, ${fw(d)}</div><div>${by[d].map(x=>{reg(x);return`<button class="lr${x.kind==='t'?' tk':''}${x.done?' done':''}" data-k="${esc(x.k)}" style="--c:${x.color}"><small>${x.bar?'Dia inteiro':x.kind==='t'?x.t1:`${x.t1} – ${x.t2}`}</small><span>${esc(ttl(x))}${x.it.loc?` <em>${esc(x.it.loc)}</em>`:''}</span></button>`}).join('')}</div></div>`).join('');
+  return Object.keys(by).sort().map(d=>`<div class="ld${d===today()?' td':''}"><div class="d"><button data-go="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button>${cap(fm(d))}${sameY(d)?'':' '+d.slice(0,4)}, ${fw(d)}</div><div>${by[d].map(x=>{reg(x);return`<button class="lr${x.kind==='t'?' tk':''}${x.done?' done':''}" data-k="${esc(x.k)}" style="--c:${x.color}">${tic(x)}<small>${x.bar?'Dia inteiro':x.kind==='t'?x.t1:`${x.t1} – ${x.t2}`}</small><span>${esc(ttl(x))}${x.it.loc?` <em>${esc(x.it.loc)}</em>`:''}</span></button>`}).join('')}</div></div>`).join('');
 }
 const vazio=(b,t,btn)=>`<div class="vazio"><b>${b}</b>${t}${btn||''}</div>`;
 function vList(){const b=add(addM(S.date,1),-1),xs=inst(S.date,b);return xs.length?`<div class="li">${listH(xs,S.date,b)}</div>`:vazio('Nada marcado neste período',`De ${fDM(S.date)} a ${fDM(b)}.`,canW()?`<br><button class="btn fill" data-a="new">Criar</button>`:'')}
@@ -204,7 +205,7 @@ function vSearch(){
   const q=nrm(Q).split(/\s+/).filter(Boolean),ok=x=>{const t=nrm([ttl(x),x.it.desc,x.it.loc,...(x.it.guests||x.it.who||[]).map(gname)].join(' '));return q.every(w=>t.includes(w))};
   const xs=inst(add(today(),-365),add(today(),365),true).filter(ok),und=DB.tasks.filter(t=>!t.d1).map(t=>mkT(t,null)).filter(ok);
   if(!xs.length&&!und.length)return vazio('Nenhum resultado',`Nada encontrado para “${esc(Q)}” entre um ano atrás e um ano à frente.`);
-  return`<div class="li">${listH(xs.slice(0,300))}${und.length?`<div class="ld"><div class="d">Sem data</div><div>${und.map(x=>{reg(x);return`<button class="lr tk${x.done?' done':''}" data-k="${esc(x.k)}" style="--c:${x.color}"><small>Tarefa</small><span>${esc(ttl(x))}</span></button>`}).join('')}</div></div>`:''}</div>`;
+  return`<div class="li">${listH(xs.slice(0,300))}${und.length?`<div class="ld"><div class="d">Sem data</div><div>${und.map(x=>{reg(x);return`<button class="lr tk${x.done?' done':''}" data-k="${esc(x.k)}" style="--c:${x.color}">${tic(x)}<small>Tarefa</small><span>${esc(ttl(x))}</span></button>`}).join('')}</div></div>`:''}</div>`;
 }
 /* quadro de tarefas: cada tarefa repetida aparece uma vez, na ocorrência que está em aberto */
 function curTask(t){if(!t.rec)return mkT(t,t.d1);const T=today(),p=occ(t,add(T,-60),T),l=p.at(-1);if(l&&!t.done[l])return mkT(t,l);const nx=occ(t,add(T,1),add(T,800)).find(d=>!t.done[d]);return nx?mkT(t,nx):l?mkT(t,l):null}
@@ -233,7 +234,7 @@ function side(){
   const row=(at,id,name,c,on,more)=>`<div class="cal"><label style="${cv(c)}"><input type="checkbox" id="${at}-${esc(id)}" data-${at}="${esc(id)}"${on?' checked':''}><span>${esc(name)}</span></label>${more||''}</div>`;
   const opc=(at,id,name)=>`<button class="ib s" data-${at}="${esc(id)}" aria-label="Opções de ${esc(name)}">${ic('more_vert')}</button>`,tc=hex(S.tcolor,'#3f51b5');
   const criar=`<button class="criar" id="criar" data-a="new" aria-haspopup="menu">${ic('add')}Criar${ic('arrow_drop_down')}</button>`;
-  const equipe=!master()&&!team().length?'':`<div class="sh"><span>${master()?'Equipe':'Sou assistente de'}</span>${team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}</div>${team().map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">As contas que você criar no Supabase aparecem aqui.</p>'}`;
+  const equipe=!master()&&!team().length?'':`<div class="sh"><span>${master()?'Equipe':'Sou assistente de'}</span>${team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${team().map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`;
   if(S.mode==='tasks')return criar+`<div class="sh"><span>Minhas listas</span><button class="ib s" data-a="newlist" aria-label="Criar lista" title="Criar lista">${ic('add')}</button></div>${lists().map(l=>row('list',l.id,l.name,tc,!S.lhide[l.id])).join('')}${equipe}`;
   return criar+mini(miniM,S.date)+`<div class="sh"><span>Minhas agendas</span><button class="ib s" data-a="newcal" aria-label="Criar agenda" title="Criar agenda">${ic('add')}</button></div>${cals().map(c=>row('cal',c.id,c.name,c.color,!S.hide[c.id],opc('cm',c.id,c.name))).join('')}${row('cal','_t','Tarefas',tc,!S.hide._t,opc('cm','_t','Tarefas'))}${equipe}<div class="sh"><span>Outras agendas</span></div>${row('cal','_h','Feriados e datas do varejo','#0b8043',!S.hide._h)}`;
 }
@@ -251,7 +252,7 @@ function render(){
   else if(n?.className==='tg'){n.scrollTop=(viewDays().includes(today())?clamp(nowM()-150,0,900):7*60-10)*.8;fresh=false}
   if(fk)$(fk)?.focus({preventScroll:true});
 }
-let rq=0;const refresh=()=>{if(!rq&&ME.id)rq=requestAnimationFrame(()=>{rq=0;render();for(const p of pops)p.re?.()})};
+let rq=0;const refresh=()=>{if(!rq&&ME.id)rq=requestAnimationFrame(()=>{rq=0;render();for(const p of pops)p.re?.();telaPes?.()})};
 addEventListener('resize',()=>refresh());
 matchMedia('(max-width:900px)').addEventListener('change',e=>{S.noside=e.matches;refresh()});
 
@@ -336,7 +337,7 @@ async function remove(x){
   if(sc==='next'&&x.d>cur.d1)return commit([[C,cur.id,{...base,rec:{...cur.rec,until:add(x.d,-1),count:null}}]],msg);
   return commit([[C,cur.id,null]],msg);
 }
-async function toggle(x){const cur=live(x);if(!cur)return;const k=dk(cur,x.d),b=clean(cur),on=!b.done[k];if(on)b.done[k]=Date.now();else delete b.done[k];await commit([['tasks',cur.id,b]],on?'Tarefa concluída':'Tarefa marcada como não concluída')}
+async function toggle(x){const cur=live(x);if(!cur)return;const k=dk(cur,x.d),b=clean(cur),on=!b.done[k];if(on)b.done[k]=Date.now();else delete b.done[k];if(on)$$('#rems [data-rk]').forEach(r=>{if(r.dataset.rk===x.k)r.remove()});await commit([['tasks',cur.id,b]],on?'Tarefa concluída':'Tarefa marcada como não concluída')}
 function moveTo(x,pv){
   const b=clean(x.it),n=diff(x.d1,pv.d1);delete b.ex;delete b.done;
   Object.assign(b,{d1:pv.d1,rec:shiftRec(x.it.rec,n)});if(x.kind==='e'){b.d2=pv.d2;if(!x.allDay){b.t1=pv.t1;b.t2=pv.t2}}else if(x.t1)b.t1=pv.t1;
@@ -525,7 +526,8 @@ const A={
   allopen(){allOpen=!allOpen;render()},
   new(b){menu(b,[{t:'Evento',ic:'event',k:'C',f:()=>newAt('e')},{t:'Tarefa',ic:'task_alt',k:'T',f:()=>newAt('t')}])},
   views(b){const tg=(k,t)=>({t,ic:S[k]?'check':'',f(){S[k]=!S[k];save();render()}});menu(b,[...['d','w','m','y','p','4'].map(v=>({t:VN[v][0],k:VN[v][1],f:()=>setView(v)})),'-',tg('weekend','Mostrar fins de semana'),tg('showDone','Mostrar tarefas concluídas')],{end:true})},
-  cfg(b){menu(b,[{t:'Semana começa na segunda-feira',ic:S.mon?'check':'',f(){S.mon=!S.mon;save();render()}},{t:'Atalhos do teclado',ic:'keyboard',f:keys}],{end:true})},
+  cfg(b){menu(b,[...(master()?[{t:'Pessoas e acessos',ic:'group',f:pessoas},'-']:[]),{t:'Semana começa na segunda-feira',ic:S.mon?'check':'',f(){S.mon=!S.mon;save();render()}},{t:'Atalhos do teclado',ic:'keyboard',f:keys}],{end:true})},
+  pessoas(){pessoas()},
   async newcal(){const o=await nameDlg('Criar agenda',{color:COLORS[DB.cals.length*3%COLORS.length][1]},1);if(o)commit([['cals',newId(),{...o,o:Date.now()}]],'Agenda criada')},
   async newlist(){const o=await nameDlg('Criar lista de tarefas',{});if(o)commit([['lists',newId(),{name:o.name,o:Date.now()}]],'Lista criada')},
 };
@@ -537,12 +539,67 @@ function calMenu(b,id){
     const n=DB.events.filter(e=>e.cal===id).length;if(n)return snack(`“${c.name}” ainda tem ${n} ${n>1?'eventos':'evento'}. Mude a agenda deles ou exclua-os antes.`);if(cals().length<2)return snack('É preciso manter pelo menos uma agenda.');commit([['cals',id,null]],'Agenda excluída')}});
   menu(b,its,{color:v=>{if(tk){S.tcolor=v;save();render()}else mv(id,{color:v})}});
 }
-/* equipe: só o master vê e só o master consegue gravar (regra no banco) */
-async function perfil(id,o,msg){
-  const{data,error}=await sb.from('perfis').update(o).eq('id',id).select('id');
-  if(error||!data.length)return snack(erro(error,'Não foi possível alterar esta pessoa.'));
-  await loadPes(ME.id).catch(()=>{});refresh();snack(msg);
+/* pessoas e acessos: tela só do master; quem garante as regras é o banco (definir_acesso) e a função criar-pessoa */
+const PAPEL={usuario:'Usuário',assistente:'Assistente',master:'Master'},papelDe=p=>p.papel==='master'?'master':resp(p.id).length?'assistente':'usuario';
+const euPrimeiro=()=>[...PES].sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)||a.nome.localeCompare(b.nome)),opAcesso=at=>Object.entries(PAPEL).map(([k,t])=>`<option value="${k}"${k===at?' selected':''}>${t}</option>`).join('');
+const marcar=(ps,at=[])=>`<div class="lista">${ps.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.includes(p.id)?' checked':''}><span>${esc(p.nome)}${p.id===ME.id?' (você)':''}${p.ativo?'':' <small>(acesso bloqueado)</small>'}</span></label>`).join('')}</div>`;
+let telaPes=null;
+async function mudaAcesso(id,papel,rs){
+  const{error}=await sb.rpc('definir_acesso',{pessoa:id,novo_papel:papel==='master'?'master':'membro',responsaveis:rs});
+  if(error)return erro(error,'Não foi possível mudar o acesso. Confira a conexão e tente de novo.');
+  await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
+const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Vai ver a agenda de quem for marcado, sem poder alterar nada nela.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
+function pessoas(){
+  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> vê também a do responsável, sem alterar. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
+    d.className='largo';let sig='';
+    const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
+    const draw=f=>{
+      const k=JSON.stringify([PES,VIN]);if(f!==true&&k===sig)return;sig=k;const at=document.activeElement?.id;
+      $('#pl',d).innerHTML=euPrimeiro().map(p=>{const eu=p.id===ME.id,r=papelDe(p),i=esc(p.id);return`<div class="pl"><span class="av" style="${cv(hex(p.cor,'#00a9e0'))}">${esc(p.nome.charAt(0))}</span><div><b>${esc(p.nome)}${eu?' (você)':''}</b>${r==='assistente'?`<small>de ${esc(nomes(resp(p.id)))} · <button class="lk" data-x="resp" data-p="${i}" aria-label="Trocar responsável de ${esc(p.nome)}">trocar</button></small>`:''}${p.ativo?'':'<small>Acesso bloqueado</small>'}</div>${p.ativo?'':`<button class="lib" data-x="lib" data-p="${i}">Liberar</button>`}${eu?'<span class="fixo">Master</span>':`<select class="f" id="ac-${i}" data-p="${i}" aria-label="Acesso de ${esc(p.nome)}">${opAcesso(r)}</select>`}</div>`}).join('');
+      if(/^ac-/.test(at||''))document.getElementById(at)?.focus();
+    };
+    const muda=async(p,v,rs)=>{av('');$$('select,button',$('#pl',d)).forEach(o=>o.disabled=true);const m=await mudaAcesso(p.id,v,rs);draw(true);av(m||(v==='assistente'?`${p.nome} agora é assistente de ${nomes(rs)}.`:`${p.nome} agora é ${PAPEL[v].toLowerCase()}.`),!m)};
+    d.addEventListener('change',async e=>{
+      const s=e.target.closest('select[data-p]'),p=s&&pes(s.dataset.p);if(!p)return;const v=s.value;let rs=[];
+      if(v==='assistente')rs=await escolheResp(p);
+      if(v==='master'&&!await dlg(`<h3>Tornar ${esc(p.nome)} master?</h3><p>Vai ver todas as agendas, criar pessoas e mudar o acesso de qualquer um, inclusive o seu.</p><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Tornar master</button></div>`))rs=null;
+      rs?muda(p,v,rs):draw(true);
+    });
+    d.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-x]');if(!b)return;const p=pes(b.dataset.p);
+      if(b.dataset.x==='nova'){av('');const r=await novaPessoa();draw(true);if(r)av(r.t,r.ok)}
+      if(b.dataset.x==='resp'&&p){const rs=await escolheResp(p);if(rs)muda(p,'assistente',rs)}
+      if(b.dataset.x==='lib'&&p){b.disabled=true;const m=await grava(p.id,{ativo:true});draw(true);av(m||`Acesso de ${p.nome} liberado.`,!m)}
+    });
+    telaPes=draw;d.addEventListener('close',()=>{telaPes=null});draw(true);
+  });
+}
+async function novaPessoa(){
+  let fim=null;
+  await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
+    const v=s=>$(s,d).value,er=t=>{$('#np-e',d).textContent=t};
+    $('#np-a',d).onchange=()=>{$('#np-r',d).hidden=v('#np-a')!=='assistente'};
+    $('[data-x=criar]',d).onclick=async e=>{
+      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=v('#np-u').trim().toLowerCase();
+      const m=!n?'Digite o nome.':!u?'Digite o usuário.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':'';
+      er(m);if(m)return;if(!u.includes('@'))u+='@'+CFG.dominio;
+      b.disabled=true;b.textContent='Criando…';
+      const{data,error}=await sb.functions.invoke('criar-pessoa',{body:{email:u,senha:s}});
+      if(error||!data?.id){let t='';try{t=(await error.context.json()).erro}catch{}er(t||'Não foi possível criar a conta. Confira a conexão e tente de novo.');b.disabled=false;b.textContent='Criar';return}
+      const m1=await grava(data.id,{nome:n,ativo:true}),m2=a==='usuario'?'':await mudaAcesso(data.id,a,rs),fimU=CFG.dominio&&u.endsWith('@'+CFG.dominio)?u.slice(0,-CFG.dominio.length-1):u;
+      fim=m1||m2?{t:`A conta de ${n} foi criada, mas faltou ajustar o acesso. Confira na lista.`}:{t:`${n} já pode entrar com o usuário “${fimU}” e a senha que você digitou.`,ok:1};d.close();
+    };
+  });
+  return fim;
+}
+/* equipe: só o master vê e só o master consegue gravar (regra no banco) */
+async function grava(id,o){
+  const{data,error}=await sb.from('perfis').update(o).eq('id',id).select('id');
+  if(error||!data.length)return erro(error,'Não foi possível alterar esta pessoa.');
+  await loadPes(ME.id).catch(()=>{});refresh();return'';
+}
+const perfil=async(id,o,msg)=>snack(await grava(id,o)||msg);
 function pesMenu(b,id){
   const p=pes(id);if(!p)return;const its=[{t:'Ver somente esta pessoa',f(){S.phide=Object.fromEntries(team().filter(o=>o.id!==id).map(o=>[o.id,1]));for(const o of[...cals().map(o=>o.id),'_t'])S.hide[o]=1;for(const l of lists())S.lhide[l.id]=1;save();render()}},{t:'Ver todas',f(){S.phide={};S.hide={};S.lhide={};save();render()}}];
   if(master())its.push('-',{t:'Assistentes'+(assi(id).length?` (${assi(id).length})`:''),ic:'group',f:()=>assistentes(id)});
@@ -550,7 +607,7 @@ function pesMenu(b,id){
   menu(b,its,{color:c=>perfil(id,{cor:c},'Cor alterada')});
 }
 async function assistentes(id){
-  const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente no Supabase.');
+  const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente em Configurações > Pessoas e acessos.');
   const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado vê esta agenda, sem poder alterar nada nela. As demais agendas continuam fechadas para ele.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
   if(!v)return;const nv=v.filter(a=>!at.has(a)),sai=[...at].filter(a=>!v.includes(a));if(!nv.length&&!sai.length)return;
   let e=null;if(nv.length)e=(await sb.from('vinculos').insert(nv.map(a=>({assistente:a,responsavel:id})))).error;
@@ -643,7 +700,7 @@ function remind(){
     seen=[...seen.slice(-150),key];try{localStorage.setItem(SEEN,JSON.stringify(seen))}catch{}
     const el=document.createElement('div');el.className='rem';const m=x.a0-n;
     el.innerHTML=`<b>${esc(x.title)}</b><span>${x.kind==='t'?'Tarefa para agora':x.allDay?esc(when(x)):m>0?`Começa em ${m<60?m+' min':durT(Math.round(m/30)*30)}, às ${x.t1}`:`Começa agora, às ${x.t1}`}${x.it.loc?` · ${esc(x.it.loc)}`:''}</span><div class="ft"><button class="btn">Dispensar</button><button class="btn" data-v>Ver</button></div>`;
-    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=rc(el);el.remove();if('v'in b.dataset){noClick=false;closeAll();openDetail(x.k,r)}};$('#rems').append(el);
+    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=rc(el);el.remove();if('v'in b.dataset){noClick=false;closeAll();openDetail(x.k,r)}};el.dataset.rk=x.k;$('#rems').append(el);
   }
 }
 let day=today();

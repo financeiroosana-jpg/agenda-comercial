@@ -1,4 +1,4 @@
-/* Agenda Comercial — cores Osana: marinho #003865, azul #00A9E0, laranja #FFB81C */
+/* Agenda Rede Osana — cores Osana: marinho #003865, azul #00A9E0, laranja #FFB81C */
 :root{color-scheme:light dark;
   --bg:light-dark(#f7fafd,#1b1c1e);--card:light-dark(#fff,#121314);--pop:light-dark(#eef4f9,#25282b);
   --ink:light-dark(#1f1f1f,#e4e5e7);--mut:light-dark(#4a4f55,#bfc4ca);--line:light-dark(#dce3ea,#34383c);
@@ -204,3 +204,10 @@ body:not([data-tela=app])::after{display:none!important}
 .tk1>.ck.ro{cursor:default}.tk1>.ck.ro:hover{background:none;color:var(--mut)}
 @media(max-width:680px){.marca .logo{display:grid}.conta{width:40px;height:40px;order:2}}
 .lista{max-height:46dvh;overflow:auto}.rd small{color:var(--mut)}
+dialog .err{padding:8px 0 0}.err.ok{color:light-dark(#0b6b34,#7ddba0)}dialog.largo{width:580px}dialog.largo .lista{max-height:52dvh}
+.pl{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line)}.pl:last-child{border:0}.pl>div{flex:1;min-width:0}.pl b{display:block;font-weight:500;overflow-wrap:anywhere}.pl small{display:block;color:var(--mut)}
+.pl .av{background:var(--c);color:var(--t);width:36px;height:36px;font-size:16px;flex:none}.pl select{flex:none;width:126px}.pl .fixo{flex:none;width:126px;padding:0 12px;color:var(--mut)}.lk{color:var(--pri);font-weight:500;text-decoration:underline}
+.cp{display:block;margin:0 0 12px;font-weight:500}.cp .f{display:block;width:100%;margin-top:4px;font-weight:400}#np-r .lista{max-height:22dvh}
+@media(max-width:680px){.pl{flex-wrap:wrap;gap:8px 10px}.pl>div{flex:1 1 40%}.pl select,.pl .fixo{width:122px}}
+.tck{position:relative;display:inline-flex;vertical-align:middle;cursor:pointer}.tck::after{content:"";position:absolute;inset:-7px -6px -7px -8px}.tck:hover .ms{filter:brightness(.8);transform:scale(1.15)}
+.lr.tk::before{display:none}.lr.tk .ms{font-size:18px;color:var(--c);margin-left:-3px}.lr.done .tck{text-decoration:none}
