@@ -302,15 +302,35 @@ const CE={aceito:['check_circle','vai participar'],pendente:['schedule','ainda n
 function estadoDe(it,g,d){const c=CONV.find(c=>c.item===it.id&&c.pessoa===g.id);if(!c||!CE[c.estado])return null;if(c.tipo==='tasks'&&c.estado==='aceito')return c.feito?.[dk(it,d)]?['check_circle','concluiu']:['radio_button_unchecked','aceitou, ainda não concluiu'];return CE[c.estado]}
 
 /* ---------- choque de horário: conta o que tem hora marcada e não foi concluído. Se repete, olha as próximas 8 semanas ---------- */
-function choques(d,id,dono){
-  if(!d.d1||!d.t1||d.allDay&&d.kind==='e')return[];
+/* janela(d): dias a olhar [a, z], cada início "seg" em minutos e a duração "du"; nulo se não tem hora marcada */
+function janela(d){
+  if(!d.d1||!d.t1||d.allDay&&d.kind==='e')return null;
   const e=d.kind==='e',a=d.rec&&d.d1<today()?today():d.d1,z=d.rec?add(a,56):d.d1,du=e?abs(d.d2,d.t2)-abs(d.d1,d.t1):30;
-  const seg=occ({d1:d.d1,d2:e?d.d2:null,rec:d.rec,ex:d.ex||[]},a,z).map(s=>abs(s,d.t1));if(!seg.length||du<=0)return[];
-  return inst(a,add(z,e?diff(d.d1,d.d2):1),true).filter(x=>(x.kind==='e'||x.kind==='t')&&(x.it._d||ME.id)===dono&&!x.allDay&&!x.done&&raiz(x.it)!==id&&seg.some(s=>x.a0<s+du&&x.a1>s));
+  const seg=occ({d1:d.d1,d2:e?d.d2:null,rec:d.rec,ex:d.ex||[]},a,z).map(s=>abs(s,d.t1));
+  return seg.length&&du>0?{a,z:add(z,e?diff(d.d1,d.d2):1),seg,du}:null;
 }
-/* dos convidados, só mostra os compromissos de quem eu já posso ver a agenda */
-function choqueH(d,id){
-  return[[ME.id,'Você já tem'],...(d.guests||[]).filter(g=>g.id&&g.id!==ME.id&&vejo(g.id)).map(g=>[g.id,gname(g)+' já tem'])].map(([p,t])=>{const l=choques(d,id,p);return l.length?`<div>${esc(t)} neste horário: ${l.slice(0,3).map(x=>`<b>${esc(x.title)}</b> (${d.rec||x.d1!==d.d1?dShort(x.d1)+', ':''}${x.kind==='t'?'tarefa às '+x.t1:x.d1===x.d2?x.t1+' – '+x.t2:when(x)})`).join('; ')}${l.length>3?` e mais ${l.length-3}`:''}.</div>`:''}).join('');
+function choques(d,id,dono){
+  const j=janela(d);if(!j)return[];
+  return inst(j.a,j.z,true).filter(x=>(x.kind==='e'||x.kind==='t')&&(x.it._d||ME.id)===dono&&!x.allDay&&!x.done&&raiz(x.it)!==id&&j.seg.some(s=>x.a0<s+j.du&&x.a1>s));
+}
+/* convidado de quem eu não posso ver a agenda: o banco entrega só os horários, sem título (horarios_ocupados), e a tela diz só "ocupado" */
+const OCU=new Map(),semVer=d=>(d.guests||[]).filter(g=>g.id&&g.id!==ME.id&&!vejo(g.id)),chO=(g,id,j)=>[g.id,id||'',j.a,j.z].join('|');
+async function buscaO(d,id,denovo){
+  const j=janela(d),gs=j?semVer(d).filter(g=>denovo||!OCU.get(chO(g,id,j))):[];if(!gs.length)return false;
+  const{data,error}=await Promise.race([sb.rpc('horarios_ocupados',{pessoas:gs.map(g=>g.id),de:j.a,ate:j.z,item:id||null}),new Promise(r=>setTimeout(r,6000,{error:1}))]).catch(e=>({error:e}));
+  for(const g of gs)OCU.set(chO(g,id,j),error?null:(data?.[g.id]||[]).map(o=>norm(o.t2?'events':'tasks',o)).filter(o=>o?.t1&&!o.allDay));
+  return true;
+}
+/* inícios em que o convidado está ocupado; nulo se a consulta falhou */
+function ocupadoEm(d,id,g){
+  const j=janela(d),l=j?OCU.get(chO(g,id,j)):[];if(!l)return l===null?null:[];
+  const b=l.flatMap(o=>{const du=o.t2?abs(o.d2,o.t2)-abs(o.d1,o.t1):30;return occ(o,j.a,j.z).map(s=>abs(s,o.t1)).map(s=>[s,s+du])});
+  return j.seg.filter(s=>b.some(([x,y])=>x<s+j.du&&y>s));
+}
+/* os títulos só aparecem para quem já pode ver a agenda da pessoa. "falha" inclui de quem não deu para conferir */
+function choqueH(d,id,falha){
+  return[[ME.id,'Você já tem'],...(d.guests||[]).filter(g=>g.id&&g.id!==ME.id&&vejo(g.id)).map(g=>[g.id,gname(g)+' já tem'])].map(([p,t])=>{const l=choques(d,id,p);return l.length?`<div>${esc(t)} neste horário: ${l.slice(0,3).map(x=>`<b>${esc(x.title)}</b> (${d.rec||x.d1!==d.d1?dShort(x.d1)+', ':''}${x.kind==='t'?'tarefa às '+x.t1:x.d1===x.d2?x.t1+' – '+x.t2:when(x)})`).join('; ')}${l.length>3?` e mais ${l.length-3}`:''}.</div>`:''}).join('')
+  +semVer(d).map(g=>{const l=ocupadoEm(d,id,g),n=esc(gname(g));if(!l)return falha?`<div>Não foi possível conferir se ${n} está ocupado.</div>`:'';return l.length?`<div>${n} está <b>ocupado</b> ${d.rec?`em: ${l.slice(0,3).map(s=>dShort(unabs(s)[0])).join('; ')}${l.length>3?` e mais ${l.length-3} ${l.length>4?'datas':'data'}`:''}`.replace(/\.$/,''):'neste horário'}.</div>`:''}).join('');
 }
 const ocupado=(h,b)=>dlg(`<h3>Horário ocupado</h3><div class="ocup">${h}</div><div class="ft"><button class="btn" data-r="">Voltar</button><button class="btn fill" data-r="ok">${b}</button></div>`);
 
@@ -532,7 +552,7 @@ const ppl=d=>`<input class="f" id="f-guests" maxlength="60" placeholder="Convida
 const sigH=d=>JSON.stringify([d.d1,d.t1,d.d2,d.t2,d.allDay,d.rec,d.guests.map(g=>g.id)]);
 const LOJAS=['Matriz','Guarani','Vila Rosa','Mercado Roselândia','Frederico Linck','Jamaica','CD','Produção'];
 function rowsH(d,full){
-  const R=(i,h,c='')=>`<div class="fr${c}">${ic(i)}<div>${h}</div></div>`,ch=choqueH(d,d.src&&raiz(d.src.it)),gs=R('group',ppl(d)),tm=R('schedule',timeRow(d,full))+(ch?R('event_busy',ch,' choq'):'')+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>${rot(d.forn)} ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome, CNPJ ou CPF" aria-label="Fornecedor: nome, CNPJ ou CPF" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
+  const R=(i,h,c='')=>`<div class="fr${c}">${ic(i)}<div>${h}</div></div>`,ch=choqueH(d,d.src&&raiz(d.src.it),1),gs=R('group',ppl(d)),tm=R('schedule',timeRow(d,full))+`<div class="fr choq" id="f-choq" role="status"${ch?'':' hidden'}>${ic('event_busy')}<div>${ch}</div></div>`+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>${rot(d.forn)} ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome, CNPJ ou CPF" aria-label="Fornecedor: nome, CNPJ ou CPF" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
   const rm=R('notifications',`<select class="f" id="f-rem" data-x="rem" aria-label="Notificação">${remL(d.kind,d.allDay).map(([v,t])=>opt(String(v),t,v===(d.remind??null))).join('')}</select>`);
   if(d.kind==='t')return tm+(d.t1?rm:'')+gs+R('task_alt',`<select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>`)+ds;
   const loc=R('location_on',`<input class="f" id="f-loc" data-f="loc" list="lojas" maxlength="300" placeholder="Adicionar local" aria-label="Local" autocomplete="off" value="${esc(d.loc)}"><datalist id="lojas">${LOJAS.map(l=>`<option value="${l}">`).join('')}</datalist>`),
@@ -546,15 +566,16 @@ function formH(d,full){
   return`<div class="tpb"><button class="ib s" data-x="cancel" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>${t}${ed?'':`<div class="tabs"><button data-x="kind" data-v="e" aria-pressed="${d.kind==='e'}">Evento</button><button data-x="kind" data-v="t" aria-pressed="${d.kind==='t'}">Tarefa</button></div>`}${rowsH(d)}<div class="err" id="f-err" role="alert">${esc(d.err||'')}</div><div class="ft">${d.kind==='e'?'<button class="btn" data-x="full">Mais opções</button>':''}<button class="btn fill" data-x="save">Salvar</button></div>`;
 }
 function openForm(d,rect,full){
-  closeAll();if(ED)ED.close(1);if(d.src)d.s0??=sigH(d);
+  closeAll();if(ED)ED.close(1);if(d.src)d.s0??=sigH(d);OCU.clear();
   const el=document.createElement('div'),E=ED={dr:d,full};let p=null,sug=null;
   if(full){el.id='ed';el.setAttribute('role','dialog');el.setAttribute('aria-label',d.src?'Editar evento':'Novo evento');document.body.append(el)}
-  const draw=()=>{const f=document.activeElement?.id,s=(p?.el||el).scrollTop;(p?.el||el).innerHTML=formH(d,full);if(f?.startsWith('f-'))$('#'+f)?.focus();(p?.el||el).scrollTop=s;if(p)place(p);if(!full)render()};
+  const rid=d.src&&raiz(d.src.it),confere=()=>buscaO(d,rid).then(n=>{const r=n&&ED===E&&$('#f-choq',p?.el||el);if(!r)return;const h=choqueH(d,rid,1);r.hidden=!h;r.lastElementChild.innerHTML=h;if(p)place(p)});
+  const draw=()=>{const f=document.activeElement?.id,s=(p?.el||el).scrollTop;(p?.el||el).innerHTML=formH(d,full);if(f?.startsWith('f-'))$('#'+f)?.focus();(p?.el||el).scrollTop=s;if(p)place(p);if(!full)render();confere()};
   E.close=()=>{if(ED!==E)return;ED=null;if(sug)closePop(sug);if(p)closePop(p);else el.remove();render()};
   E.quit=async()=>{if(!d.dirty)return E.close();if(await dlg(`<h3>Descartar as alterações?</h3><p>O que você digitou não foi salvo.</p><div class="ft"><button class="btn" data-r="">Continuar editando</button><button class="btn fill" data-r="ok">Descartar</button></div>`))E.close()};
   if(!full){
     render();const g=$('.ghost');if(g&&!rect)g.scrollIntoView({block:'nearest'});
-    p=pop(formH(d),'qk',g&&!d.src?rc(g):rect||{left:innerWidth/2-230,right:innerWidth/2-230,top:120,bottom:120},{side:true,guard:()=>d.dirty&&E.quit,onclose:()=>{p=null;E.close()}});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label',d.src?'Editar tarefa':'Criar');
+    p=pop(formH(d),'qk',g&&!d.src?rc(g):rect||{left:innerWidth/2-230,right:innerWidth/2-230,top:120,bottom:120},{side:true,guard:()=>d.dirty&&E.quit,onclose:()=>{p=null;E.close()}});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label',d.src?'Editar tarefa':'Criar');confere();
   }else draw();
   const root=p?.el||el;
   const setStart=(d1,t1)=>{const u=d.kind==='t'?0:d.allDay?diff(d.d1,d.d2):abs(d.d2,d.t2)-abs(d.d1,d.t1),n=diff(d.d1||d1,d1);d.rec=shiftRec(d.rec,n);d.d1=d1;if(d.kind==='t'){d.t1=t1;return}if(d.allDay)d.d2=add(d1,Math.max(0,u));else{d.t1=t1;[d.d2,d.t2]=unabs(abs(d1,t1)+Math.max(15,u))}};
@@ -571,11 +592,14 @@ function openForm(d,rect,full){
     if(sug)closePop(sug);const i=$('#f-guests',root);if(!i)return;const l=achaG(i.value);
     sug=menu(i,l.length?l.map(g=>({t:g.nome,ic:'person',f:()=>poeG(g)})):[{html:`<div class="mi quem">${i.value.trim()?'Ninguém com esse nome tem cadastro na agenda.':'Não há mais ninguém para convidar.'}</div>`}],{keep:true,onclose(){sug=null}});
   };
-  E.save=async()=>{
+  /* um salvamento por vez: Enter repetido não grava duas vezes */
+  E.save=async()=>{if(E.sv)return;E.sv=1;try{await salva()}finally{E.sv=0}};
+  const salva=async()=>{
     d.err='';if(sug)closePop(sug);if(d.fq?.trim()&&!d.forn){if(FORN.has(soCnpj(d.fq)))d.forn=soCnpj(d.fq);else d.err='Escolha o fornecedor na lista ou cadastre pelo CNPJ ou CPF.'}if(d.forn&&!d.title.trim())d.title=fnome(d.forn);const gv=(d.gq||'').trim();if(gv){const l=achaG(gv),g=l.find(o=>nrm(o.nome)===nrm(gv))||l.length===1&&l[0];if(g){d.guests.push({id:g.id,n:g.nome});d.gq=''}else d.err=l.length?'Escolha o convidado na lista.':'Só dá para convidar quem tem cadastro na agenda.'}if(d.kind==='e'){if(d.allDay?d.d2<d.d1:abs(d.d2,d.t2)<=abs(d.d1,d.t1))d.err='O término precisa ser depois do início.'}
     if(d.kind==='t'&&!d.title.trim())d.err='Dê um título para a tarefa.';if(d.err)return draw();
     if(d.rec?.f==='w'&&d.rec.wd?.length&&!d.rec.wd.includes(dow(d.d1))&&!d.src){let n=1;while(!d.rec.wd.includes(dow(add(d.d1,n))))n++;d.d1=add(d.d1,n);if(d.kind==='e')d.d2=add(d.d2,n)}
-    const ch=d.src&&d.s0===sigH(d)?'':choqueH(d,d.src&&raiz(d.src.it));if(ch&&!await ocupado(ch,'Salvar mesmo assim')||ED!==E)return;
+    let ch='';if(!d.src||d.s0!==sigH(d)){const b=$('[data-x=save]',root);b.disabled=true;await buscaO(d,rid,1);b.disabled=false;if(ED!==E)return;ch=choqueH(d,rid)}
+    if(ch&&!await ocupado(ch,'Salvar mesmo assim')||ED!==E)return;
     const b=$('[data-x=save]',root);b.disabled=true;
     const body=cid(d),t=d.kind==='t',C=t?'tasks':'events',[fa,fb]=faixa();let ok;
     /* salvou numa data fora da tela: avisa a data e leva a agenda até lá */
@@ -940,7 +964,7 @@ addEventListener('pointermove',e=>{
 addEventListener('pointerup',async()=>{
   const g=drag;if(!g||g.end)return;if(!g.moved||!g.pv){drag=null;return}g.end=true;
   noClick=true;setTimeout(()=>{noClick=false},60);
-  if(g.x){const p=g.pv,x=g.x;if(p.d1!==x.d1||p.t1!==x.t1||p.d2!==x.d2||(x.kind==='e'&&p.t2!==x.t2)){const ch=choqueH({kind:x.kind,allDay:x.allDay,...p,t1:x.allDay?null:p.t1,guests:x.it.guests},raiz(x.it));if(!ch||await ocupado(ch,'Mover mesmo assim'))await moveTo(x,p)}if(drag===g)drag=null;render();return}
+  if(g.x){const p=g.pv,x=g.x;if(p.d1!==x.d1||p.t1!==x.t1||p.d2!==x.d2||(x.kind==='e'&&p.t2!==x.t2)){const n={kind:x.kind,allDay:x.allDay,...p,t1:x.allDay?null:p.t1,guests:x.it.guests},id=raiz(x.it);await buscaO(n,id,1);const ch=choqueH(n,id);if(!ch||await ocupado(ch,'Mover mesmo assim'))await moveTo(x,p)}if(drag===g)drag=null;render();return}
   drag=null;openForm(blank({...g.pv,...(g.pv.allDay?{remind:null}:{})}));
 });
 addEventListener('pointercancel',()=>{if(drag){drag=null;render()}});
