@@ -157,7 +157,7 @@ function pack(segs){
   for(const g of segs){if(cl.length&&g.s>=end){flush();end=-1}let c=0;while(cl.some(o=>o.c===c&&hit(o,g)))c++;g.c=c;cl.push(g);end=Math.max(end,g.e)}
   if(cl.length)flush();return segs;
 }
-const viewDays=()=>S.view==='d'?[S.date]:S.view==='4'?[0,1,2,3].map(i=>add(S.date,i)):[0,1,2,3,4,5,6].map(i=>add(wkStart(S.date),i)).filter(d=>S.weekend||dow(d)%6);
+const viewDays=()=>S.view==='d'?[S.date]:S.view==='u'?[1,2,3,4,5].map(i=>add(S.date,i-dow(S.date))):S.view==='4'?[0,1,2,3].map(i=>add(S.date,i)):[0,1,2,3,4,5,6].map(i=>add(wkStart(S.date),i)).filter(d=>S.weekend||dow(d)%6);
 
 function vGrid(){
   const days=viewDays(),n=days.length,T=today(),all=inst(days[0],days[n-1]),bars=all.filter(x=>x.bar),timed=all.filter(x=>!x.bar),L=lanes(bars,days);
@@ -169,9 +169,9 @@ function vGrid(){
   let cols='';
   for(const d of days){
     const o=abs(d),segs=[];for(const x of timed){const s=Math.max(x.a0-o,0),e=Math.min(x.a1-o,1440);if(e>s||(x.a0===x.a1&&x.d1===d&&s<1440))segs.push({x,s,e:Math.max(e,s+24)})}
-    cols+=`<div class="col" data-col="${d}">${d===T?`<div class="now" style="top:${nowM()/14.4}%"></div>`:''}${pack(segs).map(({x,s,e,l,w})=>{reg(x);const sm=e-s<=40,h=(e-s)/14.4;return`<button class="ev${sm?' sm':''}${st(x)}" data-k="${esc(x.k)}" aria-label="${lbl(x)}" style="${cv(x.color)};top:${s/14.4}%;height:${h}%;left:${l*96}%;width:${w*96}%"><b>${tic(x)}${esc(ttl(x))}</b>${sm?`<span>${x.t1}</span>`:`<span>${x.t1} – ${x.kind==='t'?hhmm((mins(x.t1)+30)%1440):x.t2}</span>${x.it.loc&&e-s>=75?`<br><span>${esc(x.it.loc)}</span>`:''}`}${x.kind==='e'&&own(x.it)&&x.a1-o<=1440?'<i class="rz"></i>':''}</button>`}).join('')}</div>`;
+    cols+=`<div class="col${dow(d)%6?'':' fds'}" data-col="${d}">${d===T?`<div class="now" style="top:${nowM()/14.4}%"></div>`:''}${pack(segs).map(({x,s,e,l,w})=>{reg(x);const sm=e-s<=40,h=(e-s)/14.4;return`<button class="ev${sm?' sm':''}${st(x)}" data-k="${esc(x.k)}" aria-label="${lbl(x)}" style="${cv(x.color)};top:${s/14.4}%;height:${h}%;left:${l*96}%;width:${w*96}%"><b>${tic(x)}${esc(ttl(x))}</b>${sm?`<span>${x.t1}</span>`:`<span>${x.t1} – ${x.kind==='t'?hhmm((mins(x.t1)+30)%1440):x.t2}</span>${x.it.loc&&e-s>=75?`<br><span>${esc(x.it.loc)}</span>`:''}`}${x.kind==='e'&&own(x.it)&&x.a1-o<=1440?'<i class="rz"></i>':''}</button>`}).join('')}</div>`;
   }
-  return`<div class="tg" style="--n:${n}"><div class="th"><div class="tr"><div class="gmt">GMT-03</div>${days.map(d=>`<div class="dh${d===T?' td':''}">${cap(fw(d))}<button data-go="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button></div>`).join('')}</div>
+  return`<div class="tg" style="--n:${n}"><div class="th"><div class="tr"><div class="gmt">GMT-03</div>${days.map(d=>`<div class="dh${d===T?' td':''}">${OL()&&innerWidth>1200?fW(d):cap(fw(d))}<button data-go="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button></div>`).join('')}</div>
   <div class="ad"><div class="cells"><span></span>${days.map(d=>`<i data-day="${d}"></i>`).join('')}</div><div class="tr items">${exp}${items}</div></div></div>
   <div class="tr tb"><div class="hr">${Array.from({length:23},(_,h)=>`<span style="top:${(h+1)/.24}%">${p2(h+1)}:00</span>`).join('')}</div>${cols}</div></div>`;
 }
@@ -226,12 +226,24 @@ function title(){
   if(S.mode==='tasks')return'Tarefas';const d=S.date;
   if(S.view==='d')return innerWidth<680?fdm(d):fDMY(d);if(S.view==='m')return cap(fMY(d));if(S.view==='y')return d.slice(0,4);
   const a=S.view==='p'?d:viewDays()[0],b=S.view==='p'?add(addM(d,1),-1):viewDays().at(-1);
+  if(OL()&&S.view!=='p')return a.slice(0,7)===b.slice(0,7)?`${+a.slice(8)}–${+b.slice(8)} de ${innerWidth<680?fm(a)+' '+a.slice(0,4):fMY(a)}`:`${fdm(a)} – ${fdm(b)} de ${b.slice(0,4)}`;
   return a.slice(0,7)===b.slice(0,7)?cap(innerWidth<680?`${fm(a)} de ${a.slice(0,4)}`:fMY(a)):cap(a.slice(0,4)===b.slice(0,4)?`${fm(a)} – ${fm(b)} de ${b.slice(0,4)}`:`${fm(a)} de ${a.slice(0,4)} – ${fm(b)} de ${b.slice(0,4)}`);
 }
-const VN={d:['Dia','D'],w:['Semana','W'],m:['Mês','M'],y:['Ano','Y'],p:['Programação','A'],4:['4 dias','X']};
+const VN={d:['Dia','D'],w:['Semana','W'],m:['Mês','M'],y:['Ano','Y'],p:['Programação','A'],4:['4 dias','X'],u:['Semana de trabalho','']};
 let miniM=S.date;
-function side(){
-  const row=(at,id,name,c,on,more)=>`<div class="cal"><label style="${cv(c)}"><input type="checkbox" id="${at}-${esc(id)}" data-${at}="${esc(id)}"${on?' checked':''}><span>${esc(name)}</span></label>${more||''}</div>`;
+/* visual estilo Outlook: o master liga por pessoa (perfis.visual). Mesmos dados e mesmas ações; muda a aparência e a posição dos comandos. */
+const OL=()=>ME.visual==='outlook';
+function visual(){
+  const o=OL(),cab=$('#cab'),nav=$('.nav'),la=nav.parentElement===cab,largo=innerWidth>900;document.body.classList.toggle('ol',o);
+  if(o&&!la)cab.append(nav,$('#ttl'),$('#vbtn'));
+  if(!o&&la){$('#busca').before(nav,$('#ttl'));$('.tools .seg').before($('#vbtn'))}
+  if(o){if(largo){$('#busca').hidden=false;$('#ttl').hidden=false}else if(!Q&&document.activeElement!==$('#q')){$('#busca').hidden=true;$('#ttl').hidden=false}}
+  else if(la&&!Q)qx();
+  const b=(v,i)=>`<button class="fb" data-a="vis" data-v="${v}" aria-pressed="${S.mode==='cal'&&S.view===v}">${ic(i)}${VN[v][0]}</button>`;
+  const h=!o?'':`<span class="novo"><button class="btn fill" data-a="novoev">${ic('add')}Novo evento</button><button class="btn fill" data-a="new" aria-haspopup="menu" aria-label="Escolher entre evento e tarefa" title="Evento ou tarefa">${ic('arrow_drop_down')}</button></span><i class="sep"></i>${b('d','calendar_view_day')}${b('u','view_week')}${b('w','calendar_view_week')}${b('m','calendar_view_month')}<i class="sep"></i><button class="fb" data-a="views" aria-haspopup="menu">Exibir${ic('arrow_drop_down')}</button>`;
+  if($('#fita').dataset.h!==h){$('#fita').dataset.h=h;$('#fita').innerHTML=h}
+}
+function side(){  const row=(at,id,name,c,on,more)=>`<div class="cal"><label style="${cv(c)}"><input type="checkbox" id="${at}-${esc(id)}" data-${at}="${esc(id)}"${on?' checked':''}><span>${esc(name)}</span></label>${more||''}</div>`;
   const opc=(at,id,name)=>`<button class="ib s" data-${at}="${esc(id)}" aria-label="Opções de ${esc(name)}">${ic('more_vert')}</button>`,tc=hex(S.tcolor,'#3f51b5');
   const criar=`<button class="criar" id="criar" data-a="new" aria-haspopup="menu">${ic('add')}Criar${ic('arrow_drop_down')}</button>`;
   const equipe=!master()&&!team().length?'':`<div class="sh"><span>${master()?'Equipe':'Sou assistente de'}</span>${team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${team().map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`;
@@ -242,9 +254,9 @@ function render(){
   if(drag&&!drag.moved)return;
   const af=document.activeElement,fk=af&&$('#body').contains(af)?(af.id?'#'+CSS.escape(af.id):af.dataset.k?`[data-k="${CSS.escape(af.dataset.k)}"]`:af.dataset.ck?`[data-ck="${CSS.escape(af.dataset.ck)}"]`:''):'';
   const M=$('#main'),sc=$('.tg,.li,.kb,.yr,.mo',M),pos=sc?[sc.scrollTop,sc.scrollLeft,sc.className]:null,ss=$('#side').scrollTop;
-  INST=new Map();document.body.classList.toggle('noside',!!S.noside);
+  INST=new Map();document.body.classList.toggle('noside',!!S.noside);visual();
   $('#logod').textContent=new Date().getDate();$('#ttl').textContent=Q?'Resultados da pesquisa':title();$('#vname').textContent=VN[S.view][0];
-  const tk=S.mode==='tasks';$('.nav').hidden=tk;$('#vbtn').hidden=tk;$('#mcal').setAttribute('aria-pressed',!tk);$('#mtask').setAttribute('aria-pressed',tk);$('#fab').hidden=!canW();
+  const tk=S.mode==='tasks';$('.nav').hidden=tk;$('#vbtn').hidden=tk;for(const b of $$('[data-a=mcal]'))b.setAttribute('aria-pressed',!tk);for(const b of $$('[data-a=mtask]'))b.setAttribute('aria-pressed',tk);$('#fab').hidden=!canW();
   $('#side').innerHTML=side();$('#side').scrollTop=ss;
   M.innerHTML=Q?vSearch():tk?vTasks():S.view==='m'?vMonth():S.view==='y'?vYear():S.view==='p'?vList():vGrid();
   const n=$('.tg,.li,.kb,.yr,.mo',M);
@@ -275,7 +287,7 @@ async function loadAll(){
   for(const c in DB)DB[c]=[...nx[c],...DB[c].filter(o=>novo(o.id))];ord();lido=Date.now();bar('');refresh();
 }
 async function loadPes(uid){
-  const[{data,error},v]=await Promise.all([sb.from('perfis').select('id,nome,papel,ativo,cor').order('nome'),sb.from('vinculos').select('assistente,responsavel')]);if(error||v.error)throw error||v.error;
+  const[{data,error},v]=await Promise.all([sb.from('perfis').select('id,nome,papel,ativo,cor,visual').order('nome'),sb.from('vinculos').select('assistente,responsavel')]);if(error||v.error)throw error||v.error;
   const eu=data.find(p=>p.id===uid);if(ME.id&&(!eu?.ativo||eu.papel!==ME.papel))return location.reload();
   PES=data;VIN=v.data;if(eu?.ativo)ME=eu;return eu;
 }
@@ -512,20 +524,21 @@ async function custom(d){
 
 /* ---------- ações ---------- */
 function go(d,v){S.date=d;miniM=d;if(v){S.view=v;S.mode='cal'}if(innerWidth<=900&&!S.noside)S.noside=true;fresh=v?true:fresh;save();render()}
-function step(n){const v=S.view;go(v==='d'?add(S.date,n):v==='w'?add(S.date,7*n):v==='4'?add(S.date,4*n):v==='y'?addM(S.date,12*n):addM(v==='m'?S.date.slice(0,8)+'01':S.date,n))}
+function step(n){const v=S.view;go(v==='d'?add(S.date,n):v==='w'||v==='u'?add(S.date,7*n):v==='4'?add(S.date,4*n):v==='y'?addM(S.date,12*n):addM(v==='m'?S.date.slice(0,8)+'01':S.date,n))}
 const setView=v=>{fresh=true;S.view=v;S.mode='cal';qx();save();render()};
 function qx(){Q='';$('#q').value='';$('#busca').hidden=true;$('#ttl').hidden=false}
 function newAt(kind){if(!canW())return;const o={kind};if(kind==='t'){o.t1=null;if(S.mode==='tasks')o.d1=null}openForm(blank(o))}
 const mv=(id,o)=>commit([['cals',id,{...clean(cals().find(c=>c.id===id)),...o}]],'Agenda atualizada');
 const A={
   side(){S.noside=!S.noside;save();render()},today(){fresh=true;go(today())},prev(){step(-1)},next(){step(1)},
-  search(){$('#busca').hidden=false;$('#ttl').hidden=true;$('#q').focus()},qx(){qx();render()},
+  search(){$('#busca').hidden=false;$('#ttl').hidden=!OL();$('#q').focus()},qx(){qx();render()},
   mcal(){S.mode='cal';qx();fresh=true;save();render()},mtask(){S.mode='tasks';qx();save();render()},
   toda(){const t=team(),v=t.some(p=>S.phide[p.id]);S.phide=v?{}:Object.fromEntries(t.map(p=>[p.id,1]));save();render()},
   conta(b){menu(b,[{html:`<div class="mi quem"><span class="av" style="${cv(hex(ME.cor,'#00a9e0'))}">${esc(ME.nome.charAt(0))}</span><span>${esc(ME.nome)}<small>${master()?'Master: vê todas as agendas':resp().length?'Assistente de '+esc(nomes(resp())):'Minha agenda'}</small>${assi().length?`<small>Assistentes: ${esc(nomes(assi()))}</small>`:''}</span></div>`},'-',...(master()?[{t:'Meus assistentes',ic:'group',f:()=>assistentes(ME.id)}]:[]),{t:'Trocar minha senha',ic:'lock',f:trocarSenha},{t:'Sair',ic:'logout',f:sair}],{end:true})},
   allopen(){allOpen=!allOpen;render()},
+  novoev(){newAt('e')},vis(b){setView(b.dataset.v)},
   new(b){menu(b,[{t:'Evento',ic:'event',k:'C',f:()=>newAt('e')},{t:'Tarefa',ic:'task_alt',k:'T',f:()=>newAt('t')}])},
-  views(b){const tg=(k,t)=>({t,ic:S[k]?'check':'',f(){S[k]=!S[k];save();render()}});menu(b,[...['d','w','m','y','p','4'].map(v=>({t:VN[v][0],k:VN[v][1],f:()=>setView(v)})),'-',tg('weekend','Mostrar fins de semana'),tg('showDone','Mostrar tarefas concluídas')],{end:true})},
+  views(b){const tg=(k,t)=>({t,ic:S[k]?'check':'',f(){S[k]=!S[k];save();render()}});menu(b,[...(OL()?['d','u','w','m','y','p','4']:['d','w','m','y','p','4']).map(v=>({t:VN[v][0],k:VN[v][1],f:()=>setView(v)})),'-',tg('weekend','Mostrar fins de semana'),tg('showDone','Mostrar tarefas concluídas')],{end:true})},
   cfg(b){menu(b,[...(master()?[{t:'Pessoas e acessos',ic:'group',f:pessoas},'-']:[]),{t:'Semana começa na segunda-feira',ic:S.mon?'check':'',f(){S.mon=!S.mon;save();render()}},{t:'Atalhos do teclado',ic:'keyboard',f:keys}],{end:true})},
   pessoas(){pessoas()},
   async newcal(){const o=await nameDlg('Criar agenda',{color:COLORS[DB.cals.length*3%COLORS.length][1]},1);if(o)commit([['cals',newId(),{...o,o:Date.now()}]],'Agenda criada')},
@@ -541,6 +554,13 @@ function calMenu(b,id){
 }
 /* pessoas e acessos: tela só do master; quem garante as regras é o banco (definir_acesso) e a função criar-pessoa */
 const PAPEL={usuario:'Usuário',assistente:'Assistente',master:'Master'},papelDe=p=>p.papel==='master'?'master':resp(p.id).length?'assistente':'usuario';
+/* visual de cada pessoa: só aparência, escolhido pelo master */
+const VIS={padrao:'padrão',outlook:'estilo Outlook'};
+async function mudaVisual(id,v){
+  const{error}=await sb.rpc('definir_visual',{pessoa:id,novo_visual:v});
+  if(error)return erro(error,'Não foi possível mudar o visual. Confira a conexão e tente de novo.');
+  await loadPes(ME.id).catch(()=>{});refresh();return'';
+}
 const euPrimeiro=()=>[...PES].sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)||a.nome.localeCompare(b.nome)),opAcesso=at=>Object.entries(PAPEL).map(([k,t])=>`<option value="${k}"${k===at?' selected':''}>${t}</option>`).join('');
 const marcar=(ps,at=[])=>`<div class="lista">${ps.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.includes(p.id)?' checked':''}><span>${esc(p.nome)}${p.id===ME.id?' (você)':''}${p.ativo?'':' <small>(acesso bloqueado)</small>'}</span></label>`).join('')}</div>`;
 let telaPes=null;
@@ -556,7 +576,7 @@ function pessoas(){
     const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
     const draw=f=>{
       const k=JSON.stringify([PES,VIN]);if(f!==true&&k===sig)return;sig=k;const at=document.activeElement?.id;
-      $('#pl',d).innerHTML=euPrimeiro().map(p=>{const eu=p.id===ME.id,r=papelDe(p),i=esc(p.id);return`<div class="pl"><span class="av" style="${cv(hex(p.cor,'#00a9e0'))}">${esc(p.nome.charAt(0))}</span><div><b>${esc(p.nome)}${eu?' (você)':''}</b>${r==='assistente'?`<small>de ${esc(nomes(resp(p.id)))} · <button class="lk" data-x="resp" data-p="${i}" aria-label="Trocar responsável de ${esc(p.nome)}">trocar</button></small>`:''}${p.ativo?'':'<small>Acesso bloqueado</small>'}</div>${p.ativo?'':`<button class="lib" data-x="lib" data-p="${i}">Liberar</button>`}${eu?'<span class="fixo">Master</span>':`<select class="f" id="ac-${i}" data-p="${i}" aria-label="Acesso de ${esc(p.nome)}">${opAcesso(r)}</select>`}</div>`}).join('');
+      $('#pl',d).innerHTML=euPrimeiro().map(p=>{const eu=p.id===ME.id,r=papelDe(p),i=esc(p.id);return`<div class="pl"><span class="av" style="${cv(hex(p.cor,'#00a9e0'))}">${esc(p.nome.charAt(0))}</span><div><b>${esc(p.nome)}${eu?' (você)':''}</b>${r==='assistente'?`<small>de ${esc(nomes(resp(p.id)))} · <button class="lk" data-x="resp" data-p="${i}" aria-label="Trocar responsável de ${esc(p.nome)}">trocar</button></small>`:''}${p.ativo?'':'<small>Acesso bloqueado</small>'}<small>Visual ${VIS[p.visual]||VIS.padrao} · <button class="lk" data-x="vis" data-p="${i}" aria-label="Mudar o visual de ${esc(p.nome)} para ${VIS[p.visual==='outlook'?'padrao':'outlook']}">mudar para ${VIS[p.visual==='outlook'?'padrao':'outlook']}</button></small></div>${p.ativo?'':`<button class="lib" data-x="lib" data-p="${i}">Liberar</button>`}${eu?'<span class="fixo">Master</span>':`<select class="f" id="ac-${i}" data-p="${i}" aria-label="Acesso de ${esc(p.nome)}">${opAcesso(r)}</select>`}</div>`}).join('');
       if(/^ac-/.test(at||''))document.getElementById(at)?.focus();
     };
     const muda=async(p,v,rs)=>{av('');$$('select,button',$('#pl',d)).forEach(o=>o.disabled=true);const m=await mudaAcesso(p.id,v,rs);draw(true);av(m||(v==='assistente'?`${p.nome} agora é assistente de ${nomes(rs)}.`:`${p.nome} agora é ${PAPEL[v].toLowerCase()}.`),!m)};
@@ -570,6 +590,7 @@ function pessoas(){
       const b=e.target.closest('[data-x]');if(!b)return;const p=pes(b.dataset.p);
       if(b.dataset.x==='nova'){av('');const r=await novaPessoa();draw(true);if(r)av(r.t,r.ok)}
       if(b.dataset.x==='resp'&&p){const rs=await escolheResp(p);if(rs)muda(p,'assistente',rs)}
+      if(b.dataset.x==='vis'&&p){const v=p.visual==='outlook'?'padrao':'outlook';av('');b.disabled=true;const m=await mudaVisual(p.id,v);draw(true);av(m||`${p.nome} agora usa o visual ${VIS[v]}.`,!m)}
       if(b.dataset.x==='lib'&&p){b.disabled=true;const m=await grava(p.id,{ativo:true});draw(true);av(m||`Acesso de ${p.nome} liberado.`,!m)}
     });
     telaPes=draw;d.addEventListener('close',()=>{telaPes=null});draw(true);
@@ -577,18 +598,18 @@ function pessoas(){
 }
 async function novaPessoa(){
   let fim=null;
-  await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
+  await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div><label class="cp">Visual<select class="f" id="np-v"><option value="padrao">Padrão</option><option value="outlook">Estilo Outlook</option></select></label><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
     const v=s=>$(s,d).value,er=t=>{$('#np-e',d).textContent=t};
     $('#np-a',d).onchange=()=>{$('#np-r',d).hidden=v('#np-a')!=='assistente'};
     $('[data-x=criar]',d).onclick=async e=>{
-      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=v('#np-u').trim().toLowerCase();
+      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),vi=v('#np-v'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=v('#np-u').trim().toLowerCase();
       const m=!n?'Digite o nome.':!u?'Digite o usuário.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':'';
       er(m);if(m)return;if(!u.includes('@'))u+='@'+CFG.dominio;
       b.disabled=true;b.textContent='Criando…';
       const{data,error}=await sb.functions.invoke('criar-pessoa',{body:{email:u,senha:s}});
       if(error||!data?.id){let t='';try{t=(await error.context.json()).erro}catch{}er(t||'Não foi possível criar a conta. Confira a conexão e tente de novo.');b.disabled=false;b.textContent='Criar';return}
-      const m1=await grava(data.id,{nome:n,ativo:true}),m2=a==='usuario'?'':await mudaAcesso(data.id,a,rs),fimU=CFG.dominio&&u.endsWith('@'+CFG.dominio)?u.slice(0,-CFG.dominio.length-1):u;
-      fim=m1||m2?{t:`A conta de ${n} foi criada, mas faltou ajustar o acesso. Confira na lista.`}:{t:`${n} já pode entrar com o usuário “${fimU}” e a senha que você digitou.`,ok:1};d.close();
+      const m1=await grava(data.id,{nome:n,ativo:true}),m2=a==='usuario'?'':await mudaAcesso(data.id,a,rs),m3=vi==='padrao'?'':await mudaVisual(data.id,vi),fimU=CFG.dominio&&u.endsWith('@'+CFG.dominio)?u.slice(0,-CFG.dominio.length-1):u;
+      fim=m1||m2||m3?{t:`A conta de ${n} foi criada, mas faltou ajustar o acesso ou o visual. Confira na lista.`}:{t:`${n} já pode entrar com o usuário “${fimU}” e a senha que você digitou.`,ok:1};d.close();
     };
   });
   return fim;
