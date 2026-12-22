@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Agenda Comercial</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23003865'/%3E%3Cpath d='M0 9V7a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v2z' fill='%23FFB81C'/%3E%3Cpath d='M9 20l5 5 9-10' fill='none' stroke='%23fff' stroke-width='3.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=add,arrow_drop_down,block,calendar_today,check,check_circle,chevron_left,chevron_right,close,content_copy,delete,edit,event,event_repeat,group,keyboard,location_on,lock,logout,menu,more_vert,notes,notifications,person,radio_button_unchecked,schedule,search,settings,task_alt&display=block">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-tela="espera">
+<section id="porta">
+  <div class="cartao">
+    <div class="marca"><span class="logo" aria-hidden="true"><b id="logop"></b></span><div><h1>Agenda Comercial</h1><p>Rede Osana</p></div></div>
+    <form id="entrar" novalidate hidden>
+      <label for="usuario">Usuário</label>
+      <input class="f" id="usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="senha">Senha</label>
+      <input class="f" id="senha" name="password" type="password" autocomplete="current-password">
+      <label class="chk"><input type="checkbox" id="manter" checked>Continuar conectado neste computador</label>
+      <div class="err" id="login-err" role="alert"></div>
+      <button class="btn fill" id="ok" type="submit">Entrar</button>
+    </form>
+    <div id="aviso" hidden><h2></h2><p></p><div class="ft"><button class="btn" id="sair">Sair</button><button class="btn fill" id="denovo">Tentar de novo</button></div></div>
+    <div class="gira" role="status">Abrindo a agenda…</div>
+  </div>
+</section>
+<header id="top">
+  <button class="ib" data-a="side" aria-label="Menu principal" title="Menu principal"><i class="ms">menu</i></button>
+  <span class="logo" aria-hidden="true"><b id="logod"></b></span>
+  <h1>Agenda Comercial</h1>
+  <div class="nav">
+    <button class="btn line" id="hoje" data-a="today">Hoje</button>
+    <button class="ib" data-a="prev" aria-label="Anterior" title="Anterior"><i class="ms">chevron_left</i></button>
+    <button class="ib" data-a="next" aria-label="Próximo" title="Próximo"><i class="ms">chevron_right</i></button>
+  </div>
+  <h2 id="ttl" aria-live="polite"></h2>
+  <div class="busca" id="busca" hidden>
+    <i class="ms">search</i>
+    <input id="q" type="search" placeholder="Pesquisar eventos e tarefas" aria-label="Pesquisar eventos e tarefas" autocomplete="off">
+    <button class="ib" data-a="qx" aria-label="Fechar pesquisa" title="Fechar pesquisa"><i class="ms">close</i></button>
+  </div>
+  <div class="tools">
+    <button class="ib" data-a="search" aria-label="Pesquisar" title="Pesquisar"><i class="ms">search</i></button>
+    <button class="ib" data-a="cfg" aria-label="Configurações" title="Configurações"><i class="ms">settings</i></button>
+    <button class="btn line" id="vbtn" data-a="views" aria-haspopup="menu"><span id="vname"></span><i class="ms">arrow_drop_down</i></button>
+    <div class="seg" role="group" aria-label="Alternar entre agenda e tarefas">
+      <button data-a="mcal" id="mcal" aria-label="Mudar para a agenda" title="Agenda"><i class="ms">calendar_today</i></button>
+      <button data-a="mtask" id="mtask" aria-label="Mudar para as tarefas" title="Tarefas"><i class="ms">task_alt</i></button>
+    </div>
+    <button class="av conta" id="conta" data-a="conta" aria-label="Minha conta" title="Minha conta" aria-haspopup="menu"></button>
+  </div>
+</header>
+<div id="bar" role="status" hidden></div>
+<div id="body">
+  <aside id="side" aria-label="Agendas"></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<button id="fab" data-a="new" aria-label="Criar"><i class="ms">add</i></button>
+<div id="rems" aria-live="assertive"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
