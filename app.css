@@ -269,3 +269,16 @@ body.forn #top [data-a=side]{display:none}
 .fv,.fpl>p{max-width:560px;margin:0;padding:22px 20px;color:var(--mut)}
 @media(max-width:680px){.seg{margin-right:2px}.seg button{width:36px}#top>.ib,.tools>.ib{width:36px}.fpt{padding:12px 12px 10px;gap:8px}.fpt #fp-q{flex:1 1 100%;max-width:none}.fpt #fp-d{flex:1 1 100%}.fpc{flex:1 1 100%}.fpc button{flex:1;padding:0 8px;text-align:center}.fpt .btn{flex:1 1 100%;margin:0}.fh{display:none}
   .flin{grid-template-columns:minmax(0,1fr) 40px;padding:10px 6px 10px 8px}.flin .fo{grid-area:1/1}.flin .ib{grid-area:1/2}.flin .fc{grid-area:2/1/3/3;padding-left:6px}.flin .fd{grid-area:3/1/4/3;padding-left:6px;font-size:13px}.flin .fd:not(.nd)::before{content:"Dono: ";color:var(--mut)}}
+/* convites, choque de horário e notificações */
+.ib:has(>.bd){position:relative}.bd{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#c5221f;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center}
+.gl{display:grid;gap:6px;margin-top:6px;white-space:normal}.gl>div{display:flex;align-items:center;gap:10px}.gl span:not(.av){flex:1;overflow-wrap:anywhere}.gl .ms{color:var(--mut)}
+.choq,.ocup{color:light-dark(#8a4b00,#ffcf70)}.fr.choq>.ms,.nv .choq .ms{color:inherit}.fr.choq>div{padding-top:9px;overflow-wrap:anywhere}.ocup{overflow-wrap:anywhere}.choq b,.ocup b{font-weight:700}
+.nt{width:440px;padding:12px 0 16px}.nt .hd{margin:0 0 4px;padding:0 20px;text-align:left}.nt .hd b{font-size:20px;line-height:40px}.nt .hd .ib{right:8px}
+.nh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px 4px;font-weight:500;color:var(--mut)}.nh .lk{font-size:13px}
+.nv{padding:8px 20px 10px}.nv+.nv{border-top:1px solid var(--line)}.nv>b{display:block;font-size:16px;font-weight:500;overflow-wrap:anywhere}.nv small{display:block;font-size:13px;color:var(--mut)}.nv p{margin:4px 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.nv .choq{display:flex;gap:8px;margin-top:6px;font-size:13px}.nv .ft{padding:8px 0 0}
+.nv.ln{display:flex;align-items:center;gap:8px;padding:2px 12px 2px 12px}.nv.ln>button:first-child{flex:1;padding:6px 8px;border-radius:8px;overflow-wrap:anywhere}.nv.ln>button:first-child:not(:disabled):hover{background:var(--hov)}.nv.ln>button:disabled{cursor:default}.nv.ln b{font-weight:500}
+.nt .nada{text-align:center;color:var(--mut);padding:20px}
+/* o Salvar fica sempre à vista, mesmo com o formulário comprido */
+.qk>.ft{position:sticky;bottom:-14px;margin-bottom:-14px;padding-bottom:14px;background:var(--pop);z-index:1}
+/* celular: com o sino, a data passa para a segunda linha */
+@media(max-width:680px){#top h2{order:3;flex:1 1 100px;margin:0 2px}.forn #top h2{flex-basis:100%;padding-left:8px}#top .nav{flex:none}#top .nav .btn{margin-right:2px;padding:0 16px}.tools [data-a=search]{margin-left:auto}}
