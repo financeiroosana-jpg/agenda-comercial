@@ -198,7 +198,7 @@ body:not([data-tela=app])::after{display:none!important}
 .gira{display:none;color:var(--mut)}body[data-tela=espera] .gira{display:block}
 .conta{width:36px;height:36px;font-size:16px;background:var(--c);color:var(--t);margin-left:2px;text-align:center}
 .quem{cursor:default;gap:12px;padding-block:8px}.quem:hover{background:none!important}.quem .av{background:var(--c);color:var(--t);width:36px;height:36px;font-size:16px;flex:none}.quem small{display:block;color:var(--mut)}
-.dica{margin:4px 4px 0;color:var(--mut);font-size:13px}
+.dica{margin:4px 4px 0;color:var(--mut);font-size:13px}small.dica{display:block}
 .lib{flex:none;height:26px;padding:0 10px;border-radius:13px;background:#FFB81C;color:#00263f;font-size:12px;font-weight:500}
 .kl header .pt{width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:10px;flex:none}.kl header small{font-size:13px;font-weight:400;color:var(--mut);padding-right:10px}
 .tk1>.ck.ro{cursor:default}.tk1>.ck.ro:hover{background:none;color:var(--mut)}

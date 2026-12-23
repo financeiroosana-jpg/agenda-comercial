@@ -52,23 +52,25 @@ const save=()=>{try{const{date,...r}=S;if(innerWidth<=900)delete r.noside;localS
 const DB={cals:[],lists:[],events:[],tasks:[]};
 let sb=null,ME={id:null},PES=[],VIN=[],Q='',INST=new Map(),ED=null,drag=null,noClick=false,allOpen=false,fresh=true;
 const canW=()=>!!ME.id,own=o=>!o._d||o._d===ME.id,master=()=>ME.papel==='master';
-/* vínculos: assistente e responsável veem a agenda um do outro, mas nenhum altera nada na do outro */
+/* vínculos: assistente e responsável veem a agenda um do outro. O responsável também inclui atividades na do assistente; no resto, nenhum altera nada na do outro */
 const resp=(id=ME.id)=>VIN.filter(v=>v.assistente===id).map(v=>v.responsavel),assi=(id=ME.id)=>VIN.filter(v=>v.responsavel===id).map(v=>v.assistente),liga=id=>resp().includes(id)||assi().includes(id),nomes=ids=>ids.map(i=>pes(i)?.nome).filter(Boolean).join(', ');
 const pes=id=>PES.find(p=>p.id===id),team=()=>PES.filter(p=>p.id!==ME.id&&(master()||liga(p.id))),pcor=id=>hex(pes(id)?.cor,'#616161'),tagOf=o=>own(o)?'':pes(o._d)?.nome||'Equipe';
 const cals=()=>{const l=DB.cals.filter(own);return l.length?l:[{id:'c-'+ME.id,name:'Minha agenda',color:'#003865'}]};
 const lists=()=>{const l=DB.lists.filter(own);return l.length?l:[{id:'l-'+ME.id,name:'Minhas tarefas'}]};
 const calOf=e=>own(e)?cals().find(c=>c.id===e.cal)||cals()[0]:DB.cals.find(c=>c.id===e.cal&&c._d===e._d)||{id:'',name:'Agenda',color:'#616161'};
 const listOf=t=>own(t)?lists().find(l=>l.id===t.list)||lists()[0]:DB.lists.find(l=>l.id===t.list&&l._d===t._d)||{id:'',name:'Tarefas'};
-const clean=o=>{const{id,_d,_v,...r}=o;if(!r.org)delete r.org;return JSON.parse(JSON.stringify(r))};
+const clean=o=>{const{id,_d,_v,...r}=o;if(!r.org)delete r.org;if(!r.por)delete r.por;return JSON.parse(JSON.stringify(r))};
 /* "org" marca a cópia de um convite aceito: {id e nome de quem convidou, item original}. O que é comum só quem convidou altera */
-const edita=o=>own(o)&&!o.org,raiz=o=>o.org?.item||o.id;
+/* "por" marca a atividade que o responsável incluiu na agenda do assistente: {id e nome dele}. Enquanto houver vínculo, só ele altera e exclui; o assistente conclui e escolhe o aviso */
+const trava=o=>own(o)&&!!o.por&&resp().includes(o.por.id)&&pes(o.por.id)?.ativo!==false,mando=o=>!own(o)&&o.por?.id===ME.id&&assi().includes(o._d),subs=()=>assi().map(pes).filter(p=>p?.ativo);
+const edita=o=>own(o)?!o.org&&!trava(o):mando(o),raiz=o=>o.org?.item||o.id;
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(14))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
 /* aceita só registros no formato esperado */
 const RC=/^([0-9A-Z]{12}\d{2}|\d{11})$/,RD=/^\d{4}-\d\d-\d\d$/,RT=/^([01]\d|2[0-3]):[0-5]\d$/;
 function norm(c,o){
   if(c==='cals'||c==='lists')return{...o,name:String(o.name||'Sem nome'),color:hex(o.color,'#003865')};
-  o={...o,title:String(o.title||''),desc:String(o.desc||''),ex:Array.isArray(o.ex)?o.ex:[],rec:o.rec&&'dwmy'.includes(o.rec.f)?o.rec:null,forn:RC.test(o.forn)?o.forn:null,guests:Array.isArray(o.guests)?o.guests.filter(g=>g&&(g.id||g.n)):[],org:o.org?.id&&o.org.item?o.org:null};
+  o={...o,title:String(o.title||''),desc:String(o.desc||''),ex:Array.isArray(o.ex)?o.ex:[],rec:o.rec&&'dwmy'.includes(o.rec.f)?o.rec:null,forn:RC.test(o.forn)?o.forn:null,guests:Array.isArray(o.guests)?o.guests.filter(g=>g&&(g.id||g.n)):[],org:o.org?.id&&o.org.item?o.org:null,por:o.por?.id?o.por:null};
   if(c==='tasks'){o.d1=RD.test(o.d1)?o.d1:null;o.t1=o.d1&&RT.test(o.t1)?o.t1:null;o.done=o.done&&typeof o.done==='object'?o.done:{};if(!o.d1)o.rec=null;return o}
   if(!RD.test(o.d1))return null;
   o.d2=RD.test(o.d2)&&o.d2>=o.d1?o.d2:o.d1;o.loc=String(o.loc||'');
@@ -209,7 +211,7 @@ const vazio=(b,t,btn)=>`<div class="vazio"><b>${b}</b>${t}${btn||''}</div>`;
 function vList(){const b=add(addM(S.date,1),-1),xs=inst(S.date,b);return xs.length?`<div class="li">${listH(xs,S.date,b)}</div>`:vazio('Nada marcado neste período',`De ${fDM(S.date)} a ${fDM(b)}.`,canW()?`<br><button class="btn fill" data-a="new">Criar</button>`:'')}
 const nrm=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 function vSearch(){
-  const q=nrm(Q).split(/\s+/).filter(Boolean),ok=x=>{const t=nrm([ttl(x),x.it.forn?x.it.forn+' '+fmtC(x.it.forn):'',x.it.desc,x.it.loc,...(x.it.guests||[]).map(gname),x.it.org?gname(x.it.org):''].join(' '));return q.every(w=>t.includes(w))};
+  const q=nrm(Q).split(/\s+/).filter(Boolean),ok=x=>{const t=nrm([ttl(x),x.it.forn?x.it.forn+' '+fmtC(x.it.forn):'',x.it.desc,x.it.loc,...(x.it.guests||[]).map(gname),x.it.org?gname(x.it.org):'',x.it.por?gname(x.it.por):''].join(' '));return q.every(w=>t.includes(w))};
   const xs=inst(add(today(),-365),add(today(),365),true).filter(ok),und=DB.tasks.filter(t=>!t.d1).map(t=>mkT(t,null)).filter(ok);
   if(!xs.length&&!und.length)return vazio('Nenhum resultado',`Nada encontrado para “${esc(Q)}” entre um ano atrás e um ano à frente.`);
   return`<div class="li">${listH(xs.slice(0,300))}${und.length?`<div class="ld"><div class="d">Sem data</div><div>${und.map(x=>{reg(x);return`<button class="lr tk${x.done?' done':''}" data-k="${esc(x.k)}" style="--c:${x.color}">${tic(x)}<small>Tarefa</small><span>${esc(ttl(x))}</span></button>`}).join('')}</div></div>`:''}</div>`;
@@ -220,13 +222,14 @@ function taskRow(x){
   reg(x);const T=today(),tg=[];
   if(x.d1)tg.push(`<span class="tag${x.late?' late':x.d1===T?' hj':''}">${ic(x.it.rec?'event_repeat':'event')}${x.d1===T?'Hoje':x.d1===add(T,1)?'Amanhã':x.d1===add(T,-1)?'Ontem':dShort(x.d1)}${x.t1?', '+x.t1:''}</span>`);
   if(x.it.forn)tg.push(`<span class="tag">${ic('storefront')}${esc(fnome(x.it.forn))}</span>`);
+  if(x.it.por)tg.push(`<span class="tag">${ic('person')}Incluída por ${x.it.por.id===ME.id?'você':esc(gname(x.it.por))}</span>`);
   return`<div class="tk1${x.done?' done':''}">${own(x.it)?`<button class="ck" data-ck="${esc(x.k)}" role="checkbox" aria-checked="${x.done}" aria-label="${x.done?'Marcar como não concluída':'Marcar como concluída'}: ${esc(x.title)}">${ic(x.done?'check_circle':'radio_button_unchecked')}</button>`:`<span class="ck ro" title="${x.done?'Concluída':'Pendente'}">${ic(x.done?'check_circle':'radio_button_unchecked')}</span>`}<button class="tx" data-k="${esc(x.k)}"><span>${esc(x.title)}</span>${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${tg.length?`<div class="tags">${tg.join('')}</div>`:''}</button></div>`;
 }
 function vTasks(){
   const xs=DB.tasks.map(curTask).filter(Boolean).sort((a,b)=>(a.d1||'9')<(b.d1||'9')?-1:(a.d1||'9')>(b.d1||'9')?1:(a.t1||'')<(b.t1||'')?-1:1),first=lists()[0].id,ids=new Set(lists().map(l=>l.id)),dn=x=>Math.max(0,...Object.values(x.it.done).map(Number));
-  const cols=[...lists().filter(l=>!S.lhide[l.id]).map(l=>({k:l.id,name:l.name,w:true,m:xs.filter(x=>own(x.it)&&(ids.has(x.it.list)?x.it.list:first)===l.id)})),...team().filter(p=>!S.phide[p.id]).map(p=>({k:p.id,name:p.nome,c:hex(p.cor,'#616161'),m:xs.filter(x=>x.it._d===p.id)}))];
+  const cols=[...lists().filter(l=>!S.lhide[l.id]).map(l=>({k:l.id,name:l.name,w:true,m:xs.filter(x=>own(x.it)&&(ids.has(x.it.list)?x.it.list:first)===l.id)})),...team().filter(p=>!S.phide[p.id]).map(p=>({k:p.id,name:p.nome,c:hex(p.cor,'#616161'),s:p.ativo&&assi().includes(p.id),m:xs.filter(x=>x.it._d===p.id)}))];
   if(!cols.length)return vazio('Nada selecionado','Marque uma lista na barra lateral.');
-  return`<div class="kb">${cols.map(l=>{const p=l.m.filter(x=>!x.done),d=l.m.filter(x=>x.done).sort((a,b)=>dn(b)-dn(a));return`<section class="kl"><header>${l.c?`<i class="pt" style="--c:${l.c}"></i>`:''}<span>${esc(l.name)}</span>${l.w?`<button class="ib" data-lm="${esc(l.k)}" aria-label="Opções da lista ${esc(l.name)}">${ic('more_vert')}</button>`:`<small>${p.length} ${p.length===1?'pendente':'pendentes'}</small>`}</header>${l.w?`<button class="addt" data-addt="${esc(l.k)}">${ic('add')}Adicionar uma tarefa</button>`:''}${p.map(taskRow).join('')||`<div class="nada">${d.length?'Todas as tarefas concluídas.':'Nenhuma tarefa ainda.'}</div>`}${d.length?`<details data-dl="${esc(l.k)}"${openD.has(l.k)?' open':''}><summary>Concluídas (${d.length})</summary>${d.slice(0,100).map(taskRow).join('')}</details>`:''}</section>`}).join('')}</div>`;
+  return`<div class="kb">${cols.map(l=>{const p=l.m.filter(x=>!x.done),d=l.m.filter(x=>x.done).sort((a,b)=>dn(b)-dn(a));return`<section class="kl"><header>${l.c?`<i class="pt" style="--c:${l.c}"></i>`:''}<span>${esc(l.name)}</span>${l.w?`<button class="ib" data-lm="${esc(l.k)}" aria-label="Opções da lista ${esc(l.name)}">${ic('more_vert')}</button>`:`<small>${p.length} ${p.length===1?'pendente':'pendentes'}</small>`}</header>${l.w?`<button class="addt" data-addt="${esc(l.k)}">${ic('add')}Adicionar uma tarefa</button>`:l.s?`<button class="addt" data-addp="${esc(l.k)}">${ic('add')}Incluir uma tarefa</button>`:''}${p.map(taskRow).join('')||`<div class="nada">${d.length?'Todas as tarefas concluídas.':'Nenhuma tarefa ainda.'}</div>`}${d.length?`<details data-dl="${esc(l.k)}"${openD.has(l.k)?' open':''}><summary>Concluídas (${d.length})</summary>${d.slice(0,100).map(taskRow).join('')}</details>`:''}</section>`}).join('')}</div>`;
 }
 const openD=new Set();
 
@@ -291,12 +294,18 @@ async function responde(item,r,msg,volta){
   if(error){snack(erro(error,'Não foi possível responder. Confira a conexão e tente de novo.'));return false}
   snack(msg,volta?'Desfazer':'',()=>responde(item,volta,'Ação desfeita'));return true;
 }
-async function lido1(item,pessoa){await sb.rpc('ler_convites',item?{item,pessoa}:{});await loadConv().catch(()=>{})}
+async function lido1(item,pessoa){
+  const{error}=await sb.rpc('ler_convites',item?{item,pessoa}:{});
+  if(!error)for(const c of['events','tasks'])for(const o of DB[c])if(o.por&&(!item||o.id===item))delete o.por[own(o)?'nv':'ok'];
+  await loadConv().catch(()=>{});
+}
+/* atividades que o responsável incluiu ou alterou na minha agenda, e tarefas minhas que o assistente concluiu */
+const novasPor=()=>['events','tasks'].flatMap(c=>DB[c].filter(o=>own(o)?o.por?.nv:o.por?.ok&&mando(o)).map(o=>{const n=own(o)?o.por.nv:'concluiu',d=o.rec&&n!=='concluiu'?occ(o,today(),add(today(),400))[0]||o.d1:o.d1;return{o,n,q:own(o)?gname(o.por):pnome(o._d),x:c==='tasks'?mkT(o,d):mkE(o,d)}})).sort((a,b)=>b.o._v-a.o._v);
 /* o convite como item da agenda, para mostrar data e procurar choque de horário */
 function convX(c){const t=c.tipo==='tasks',o=norm(c.tipo,{...c.dados,done:{},id:c.item,_d:ME.id});if(!o)return null;const d=o.rec?occ(o,today(),add(today(),400))[0]||o.d1:o.d1;return t?mkT(o,d):mkE(o,d)}
 /* convite sem resposta para evento que já passou continua por uma semana */
 const pedidos=()=>CONV.filter(c=>c.pessoa===ME.id&&c.estado==='pendente').map(c=>({c,x:convX(c)})).filter(o=>o.x&&!(o.x.past&&o.x.a1<nowA()-10080)).sort((a,b)=>(a.x.a0??1e12)-(b.x.a0??1e12)),novas=()=>CONV.filter(c=>c.pessoa===ME.id?c.novo_convidado:c.novo_dono).map(c=>({c,x:convX(c)})).filter(o=>o.x);
-const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),conta=()=>pedidos().length+novas().length+lateTasks().length+deHoje().length;
+const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),conta=()=>pedidos().length+novas().length+novasPor().length+lateTasks().length+deHoje().length;
 /* como está cada convidado, para quem convidou */
 const CE={aceito:['check_circle','vai participar'],pendente:['schedule','ainda não respondeu'],recusado:['block','recusou']};
 function estadoDe(it,g,d){const c=CONV.find(c=>c.item===it.id&&c.pessoa===g.id);if(!c||!CE[c.estado])return null;if(c.tipo==='tasks'&&c.estado==='aceito')return c.feito?.[dk(it,d)]?['check_circle','concluiu']:['radio_button_unchecked','aceitou, ainda não concluiu'];return CE[c.estado]}
@@ -329,7 +338,7 @@ function ocupadoEm(d,id,g){
 }
 /* os títulos só aparecem para quem já pode ver a agenda da pessoa. "falha" inclui de quem não deu para conferir */
 function choqueH(d,id,falha){
-  return[[ME.id,'Você já tem'],...(d.guests||[]).filter(g=>g.id&&g.id!==ME.id&&vejo(g.id)).map(g=>[g.id,gname(g)+' já tem'])].map(([p,t])=>{const l=choques(d,id,p);return l.length?`<div>${esc(t)} neste horário: ${l.slice(0,3).map(x=>`<b>${esc(x.title)}</b> (${d.rec||x.d1!==d.d1?dShort(x.d1)+', ':''}${x.kind==='t'?'tarefa às '+x.t1:x.d1===x.d2?x.t1+' – '+x.t2:when(x)})`).join('; ')}${l.length>3?` e mais ${l.length-3}`:''}.</div>`:''}).join('')
+  return[d.para?[d.para,pnome(d.para)+' já tem']:[ME.id,'Você já tem'],...(d.guests||[]).filter(g=>g.id&&g.id!==ME.id&&vejo(g.id)).map(g=>[g.id,gname(g)+' já tem'])].map(([p,t])=>{const l=choques(d,id,p);return l.length?`<div>${esc(t)} neste horário: ${l.slice(0,3).map(x=>`<b>${esc(x.title)}</b> (${d.rec||x.d1!==d.d1?dShort(x.d1)+', ':''}${x.kind==='t'?'tarefa às '+x.t1:x.d1===x.d2?x.t1+' – '+x.t2:when(x)})`).join('; ')}${l.length>3?` e mais ${l.length-3}`:''}.</div>`:''}).join('')
   +semVer(d).map(g=>{const l=ocupadoEm(d,id,g),n=esc(gname(g));if(!l)return falha?`<div>Não foi possível conferir se ${n} está ocupado.</div>`:'';return l.length?`<div>${n} está <b>ocupado</b> ${d.rec?`em: ${l.slice(0,3).map(s=>dShort(unabs(s)[0])).join('; ')}${l.length>3?` e mais ${l.length-3} ${l.length>4?'datas':'data'}`:''}`.replace(/\.$/,''):'neste horário'}.</div>`:''}).join('');
 }
 const ocupado=(h,b)=>dlg(`<h3>Horário ocupado</h3><div class="ocup">${h}</div><div class="ft"><button class="btn" data-r="">Voltar</button><button class="btn fill" data-r="ok">${b}</button></div>`);
@@ -356,16 +365,17 @@ async function loadPes(uid){
   const eu=data.find(p=>p.id===uid);if(ME.id&&(!eu?.ativo||eu.papel!==ME.papel))return location.reload();
   PES=data;VIN=v.data;if(eu?.ativo)ME=eu;return eu;
 }
-const put=async([c,id,d])=>{
+/* grava um item: [tipo, id, dados ou nulo para excluir, dono]. O dono só é outro na atividade incluída na agenda do assistente */
+const put=async([c,id,d,de])=>{
   if(!d){const{error}=await sb.from('itens').delete().eq('id',id);if(error)throw error;return tira(id)}
-  const dados={...d,at:Date.now()},{data,error}=await sb.from('itens').upsert({id,dono:ME.id,tipo:c,dados}).select('atualizado_em').single();if(error)throw error;
-  aplica({id,dono:ME.id,tipo:c,dados,atualizado_em:data.atualizado_em});
+  const dono=de||DB[c].find(o=>o.id===id)?._d||ME.id,{data,error}=await sb.from('itens').upsert({id,dono,tipo:c,dados:{...d,at:Date.now()}}).select('dados,atualizado_em').single();if(error)throw error;
+  aplica({id,dono,tipo:c,...data});
 };
 
 /* ---------- gravação ---------- */
 async function commit(ops,msg,undo=true){
   const inv=[];
-  try{for(const o of ops){const cur=DB[o[0]].find(i=>i.id===o[1]),b=[o[0],o[1],cur?clean(cur):null];await put(o);inv.unshift(b)}}
+  try{for(const o of ops){const cur=DB[o[0]].find(i=>i.id===o[1]),b=[o[0],o[1],cur?clean(cur):null,cur?._d];await put(o);inv.unshift(b)}}
   catch(e){for(const o of inv)try{await put(o)}catch{}snack(erro(e,'Não foi possível salvar. Confira a conexão e tente de novo.'));return false}
   if([...ops,...inv].some(o=>o[2]?.guests?.length))convMudou();
   if(msg)snack(msg,undo?'Desfazer':'',()=>commit(inv,'Ação desfeita',false));
@@ -395,12 +405,12 @@ async function applyEdit(x,body,msg,recCh){
   if(!cur.rec)return commit([[C,cur.id,{...base,...body}]],msg);
   let sc=await askScope('Alterar',x.kind,recCh?['next','all']:['one','next','all']);if(!sc)return false;
   const dl=body.d1?diff(x.d,body.d1):0,sh=o=>Object.fromEntries(Object.entries(o||{}).map(([d,v])=>[add(d,dl),v]));
-  if(sc==='one'){const nb={...base,...body,rec:null,ex:[],deriva:cur.id};if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{};return commit([[C,newId(),nb],[C,cur.id,{...base,ex:[...base.ex,x.d]}]],msg)}
+  if(sc==='one'){const nb={...base,...body,rec:null,ex:[],deriva:cur.id};if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{};return commit([[C,newId(),nb,cur._d],[C,cur.id,{...base,ex:[...base.ex,x.d]}]],msg)}
   if(sc==='next'&&x.d>cur.d1){
     const nb={...base,...body,ex:base.ex.filter(d=>d>x.d).map(d=>add(d,dl)),deriva:cur.id},r=nb.rec;
     if(r?.count&&r.count===cur.rec.count)nb.rec={...r,count:Math.max(1,r.count-occ({...cur,d2:null,ex:[]},cur.d1,add(x.d,-1)).length)};
     if(x.kind==='t')nb.done=nb.rec?sh(Object.fromEntries(Object.entries(cur.done).filter(([d])=>d>=x.d))):cur.done[x.d]?{x:cur.done[x.d]}:{};
-    return commit([[C,newId(),nb],[C,cur.id,{...base,rec:{...cur.rec,until:add(x.d,-1),count:null}}]],msg);
+    return commit([[C,newId(),nb,cur._d],[C,cur.id,{...base,rec:{...cur.rec,until:add(x.d,-1),count:null}}]],msg);
   }
   const nb={...base,...body};
   if(body.rec){nb.d1=add(cur.d1,dl);if(x.kind==='e')nb.d2=add(nb.d1,diff(body.d1,body.d2));nb.ex=base.ex.map(d=>add(d,dl));if(x.kind==='t')nb.done=sh(cur.done)}
@@ -472,13 +482,13 @@ function pickDate(btn,cur,cb,none){
 const link=t=>esc(t).replace(/https:\/\/[^\s<&]+(?:&#38;[^\s<&]+)*/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const REM=[[null,'Sem notificação'],[0,'Na hora do evento'],[5,'5 minutos antes'],[10,'10 minutos antes'],[15,'15 minutos antes'],[30,'30 minutos antes'],[60,'1 hora antes'],[120,'2 horas antes'],[1440,'1 dia antes']],REMD=[[null,'Sem notificação'],[-540,'No dia, às 09:00'],[900,'1 dia antes, às 09:00'],[2340,'2 dias antes, às 09:00'],[9540,'1 semana antes, às 09:00']];
 /* antecedência do aviso: cada pessoa define a sua (S.na) e pode trocar em cada item. Tarefa antiga, sem escolha gravada, segue a da pessoa */
-const avs=()=>S.na??10,lemb=(k,i)=>i.remind===undefined&&(k==='t'||i.org&&!i.allDay)?avs():i.remind??null,remL=(k,dia)=>k==='t'?REM.map(r=>r[0]===0?[0,'Na hora da tarefa']:r):dia?REMD:REM;
+const avs=()=>S.na??10,lemb=(k,i)=>i.remind===undefined&&(k==='t'||(i.org||i.por)&&!i.allDay)?avs():i.remind??null,remL=(k,dia)=>k==='t'?REM.map(r=>r[0]===0?[0,'Na hora da tarefa']:r):dia?REMD:REM;
 function detH(x){
-  const t=x.kind==='t',h=x.kind==='h',i=x.it,R=(n,c)=>`<div class="dr">${ic(n)}<div>${c}</div></div>`,w=!h&&own(i),cv1=w&&i.org;
-  const rt=i.rec?recText(i.rec,i.d1):'',ppl=i.guests||[],rq=h||t&&!x.t1?null:lemb(x.kind,i),rm=rq!=null?remL(x.kind,i.allDay).find(r=>r[0]===rq)?.[1]:'';
-  return`<div class="tpb">${cv1?`<button class="ib" data-x="del" aria-label="Tirar da minha agenda" title="Tirar da minha agenda">${ic('delete')}</button>`:w?`<button class="ib" data-x="edit" aria-label="Editar" title="Editar (E)">${ic('edit')}</button><button class="ib" data-x="dup" aria-label="Duplicar" title="Duplicar">${ic('content_copy')}</button><button class="ib" data-x="del" aria-label="Excluir" title="Excluir (Delete)">${ic('delete')}</button>`:''}<button class="ib" data-x="close" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>
+  const t=x.kind==='t',h=x.kind==='h',i=x.it,R=(n,c)=>`<div class="dr">${ic(n)}<div>${c}</div></div>`,w=!h&&own(i),cv1=w&&(i.org||trava(i)),ed=!h&&edita(i);
+  const rt=i.rec?recText(i.rec,i.d1):'',ppl=i.guests||[],rq=h||t&&!x.t1||!w&&i.remind===undefined?null:lemb(x.kind,i),rm=rq!=null?remL(x.kind,i.allDay).find(r=>r[0]===rq)?.[1]:'';
+  return`<div class="tpb">${w&&i.org?`<button class="ib" data-x="del" aria-label="Tirar da minha agenda" title="Tirar da minha agenda">${ic('delete')}</button>`:ed?`<button class="ib" data-x="edit" aria-label="Editar" title="Editar (E)">${ic('edit')}</button><button class="ib" data-x="dup" aria-label="Duplicar" title="Duplicar">${ic('content_copy')}</button><button class="ib" data-x="del" aria-label="Excluir" title="Excluir (Delete)">${ic('delete')}</button>`:''}<button class="ib" data-x="close" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>
   <div class="dr${x.done?' done':''}" style="${cv(x.color)}"><i class="sq"></i><div><h3>${esc(x.title)}</h3><small style="font-size:14px;color:inherit">${x.d1?esc(when(x)):'Sem data'}</small>${rt?`<small>${esc(rt)}</small>`:''}</div></div>
-  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>${rot(i.forn)} ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${i.loc?R('location_on',link(i.loc)):''}${i.org?R('person',`Convite de ${esc(gname(i.org))}`):''}${ppl.length?R('group',`${ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gl">${ppl.map(g=>{const e=estadoDe(i,g,x.d);return`<div>${face(g)}<span>${esc(gname(g))}${g.id===ME.id?' (você)':''}${e?`<small>${e[1]}</small>`:''}</span>${e?ic(e[0]):''}</div>`}).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${cv1&&(t?x.t1:true)?R('notifications',`<select class="f" data-y="remind" aria-label="Notificação">${remL(x.kind,i.allDay).map(([v,n])=>opt(String(v),n,v===(rq??null))).join('')}</select>`):rm?R('notifications',rm):''}
+  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>${rot(i.forn)} ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${i.loc?R('location_on',link(i.loc)):''}${i.org?R('person',`Convite de ${esc(gname(i.org))}`):''}${i.por?R('person',`Atividade incluída por ${i.por.id===ME.id?'você':esc(gname(i.por))}`):''}${ppl.length?R('group',`${ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gl">${ppl.map(g=>{const e=estadoDe(i,g,x.d);return`<div>${face(g)}<span>${esc(gname(g))}${g.id===ME.id?' (você)':''}${e?`<small>${e[1]}</small>`:''}</span>${e?ic(e[0]):''}</div>`}).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${cv1&&(t?x.t1:true)?R('notifications',`<select class="f" data-y="remind" aria-label="Notificação">${remL(x.kind,i.allDay).map(([v,n])=>opt(String(v),n,v===(rq??null))).join('')}</select>`):rm?R('notifications',rm):''}
   ${R(t?'task_alt':'calendar_today',cv1&&!t&&cals().length>1?`<select class="f" data-y="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(i).id)).join('')}</select>`:h?esc(i.tipo):esc(t?listOf(i).name:calOf(i).name))}${x.tag?R('person',`Agenda de ${esc(x.tag)}`):''}
   ${t&&w?`<div class="ft"><button class="btn${x.done?'':' fill'}" data-x="ck">${x.done?'Marcar como não concluída':'Marcar como concluída'}</button></div>`:''}`;
 }
@@ -487,7 +497,7 @@ function openDetail(k,rect){
   const p=pop(detH(x),'dt',rect,{side:true,det:true});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label',x.title);
   p.re=()=>{const n=byKey(k);if(!n){closePop(p);return}x=n;const f=document.activeElement?.dataset?.x;p.el.innerHTML=detH(x);if(f)$(`[data-x="${f}"]`,p.el)?.focus()};
   p.act=async a=>{
-    if(a==='close')return closePop(p);if(!own(x.it)||x.it.org&&(a==='edit'||a==='dup'))return;
+    if(a==='close')return closePop(p);if(a==='ck'?!own(x.it):!edita(x.it)&&!(a==='del'&&own(x.it)&&x.it.org))return;
     if(a==='edit'){const r=p.rect;closeAll();return openForm(fromInst(x),r,x.kind==='e')}
     if(a==='dup'){const d=fromInst(x);delete d.src;closeAll();return openForm(d,p.rect,d.kind==='e')}
     if(a==='del'){if(await remove(x))closePop(p);return}
@@ -505,15 +515,15 @@ function dayPop(d,rect,late){
 }
 
 /* ---------- aba de notificações: convites, respostas e tarefas pendentes ---------- */
-const NOV={mudou:'alterou',cancelou:'cancelou',aceitou:'aceitou',recusou:'recusou',concluiu:'concluiu a tarefa'};
+const NOV={incluiu:'incluiu na sua agenda',mudou:'alterou',cancelou:'cancelou',aceitou:'aceitou',recusou:'recusou',concluiu:'concluiu a tarefa'};
 function notif(b){
   const h=()=>{
-    const pd=pedidos(),nv=novas(),lt=lateTasks(),hj=deHoje(),sd=DB.tasks.filter(o=>own(o)&&!o.d1).map(curTask).filter(x=>x&&!x.done),q=x=>x.d1?esc(when(x)):'Sem data',sec=(t,n,c,a='')=>n?`<div class="nh"><span>${t}</span>${a}</div>${c}`:'';
+    const pd=pedidos(),nv=novas(),np=novasPor(),nn=nv.length+np.length,lt=lateTasks(),hj=deHoje(),sd=DB.tasks.filter(o=>own(o)&&!o.d1).map(curTask).filter(x=>x&&!x.done),q=x=>x.d1?esc(when(x)):'Sem data',sec=(t,n,c,a='')=>n?`<div class="nh"><span>${t}</span>${a}</div>${c}`:'';
     return`<div class="hd"><b>Notificações</b><button class="ib" data-x="close" aria-label="Fechar">${ic('close')}</button></div>
     ${sec('Convites para responder',pd.length,pd.map(({c,x})=>{const d={...x.it,kind:x.kind,d1:x.d1,d2:x.d2,guests:[]},ch=choqueH(d,c.item);return`<div class="nv"><b>${esc(x.title)}</b><small>${esc(gname({id:c.de}))} convidou você · ${x.kind==='t'?'Tarefa':'Evento'}</small><small>${q(x)}${x.past?' · já passou':''}${x.it.rec?' · '+esc(recText(x.it.rec,x.it.d1)):''}</small>${x.it.loc?`<small>${esc(x.it.loc)}</small>`:''}${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${ch?`<div class="choq">${ic('event_busy')}<div>${ch}</div></div>`:''}<div class="ft"><button class="btn" data-rs="recusado" data-it="${esc(c.item)}">Recusar</button><button class="btn fill" data-rs="aceito" data-it="${esc(c.item)}">Aceitar</button></div></div>`}).join(''))}
-    ${sec('Novidades',nv.length,nv.map(({c,x})=>{const eu=c.pessoa===ME.id,n=eu?c.novo_convidado:c.novo_dono,o=DB[c.tipo].find(o=>own(o)&&raiz(o)===c.item),k=o&&(x.kind==='e'?'e:':'t:')+o.id+'|'+(x.d1||'');return`<div class="nv ln"><button${k?` data-ver="${esc(k)}"`:' disabled'}><span><b>${esc(gname({id:eu?c.de:c.pessoa}))}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}${n==='cancelou'?' · saiu da sua agenda':''}</small></button><button class="ib s" data-lido="${esc(c.item)}" data-ps="${esc(c.pessoa)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`}).join(''),nv.length>1?'<button class="lk" data-lido="">Marcar todas como lidas</button>':'')}
+    ${sec('Novidades',nn,np.map(({o,n,q:quem,x})=>`<div class="nv ln"><button data-ver="${esc(x.k)}"><span><b>${esc(quem)}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}</small></button><button class="ib s" data-lido="${esc(o.id)}" data-ps="${esc(ME.id)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`).join('')+nv.map(({c,x})=>{const eu=c.pessoa===ME.id,n=eu?c.novo_convidado:c.novo_dono,o=DB[c.tipo].find(o=>own(o)&&raiz(o)===c.item),k=o&&(x.kind==='e'?'e:':'t:')+o.id+'|'+(x.d1||'');return`<div class="nv ln"><button${k?` data-ver="${esc(k)}"`:' disabled'}><span><b>${esc(gname({id:eu?c.de:c.pessoa}))}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}${n==='cancelou'?' · saiu da sua agenda':''}</small></button><button class="ib s" data-lido="${esc(c.item)}" data-ps="${esc(c.pessoa)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`}).join(''),nn>1?'<button class="lk" data-lido="">Marcar todas como lidas</button>':'')}
     ${sec('Tarefas atrasadas',lt.length,lt.map(taskRow).join(''))}${sec('Tarefas de hoje',hj.length,hj.map(taskRow).join(''))}${sec('Tarefas sem data',sd.length,sd.map(taskRow).join(''))}
-    ${pd.length+nv.length+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
+    ${pd.length+nn+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
   };
   for(const r of $$('#rems [data-rk]'))if(/^[cnp](:|$)/.test(r.dataset.rk))baixa(r.dataset.rk); /* já está tudo aqui */
   const p=pop(h(),'dp nt',rc(b),{end:true});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label','Notificações');p.re=()=>{const y=p.el.scrollTop;p.el.innerHTML=h();p.el.scrollTop=y;place(p)};
@@ -528,7 +538,7 @@ function notif(b){
 /* ---------- formulário ---------- */
 const lastCal=()=>cals().find(c=>c.id===S.lcal)?.id||cals()[0].id,lastList=()=>lists().find(l=>l.id===S.llist)?.id||lists()[0].id;
 function blank(o={}){const n=Math.min(22,new Date().getHours()+1),d=S.date;return{kind:'e',title:'',desc:'',loc:'',allDay:false,d1:d,t1:hhmm((d===today()?n:9)*60),d2:d,t2:hhmm((d===today()?n+1:10)*60%1440),cal:lastCal(),list:lastList(),color:null,rec:null,guests:[],forn:null,remind:o.allDay?null:avs(),...o}}
-function fromInst(x){const i=x.it,b=blank();return{...b,...clean(i),kind:x.kind,d1:x.d1,d2:x.d2||x.d1||b.d2,t1:i.t1||(x.kind==='t'?null:b.t1),t2:i.t2||b.t2,remind:lemb(x.kind,i),rec:i.rec&&{...i.rec},guests:(i.guests||[]).filter(g=>g.id),src:x,r0:JSON.stringify(i.rec||null)}}
+function fromInst(x){const i=x.it,b=blank();return{...b,...clean(i),kind:x.kind,d1:x.d1,d2:x.d2||x.d1||b.d2,t1:i.t1||(x.kind==='t'?null:b.t1),t2:i.t2||b.t2,remind:lemb(x.kind,i),rec:i.rec&&{...i.rec},guests:(i.guests||[]).filter(g=>g.id),para:own(i)?null:i._d,src:x,r0:JSON.stringify(i.rec||null)}}
 const cid=d=>d.kind==='e'?{title:d.title.trim(),allDay:!!d.allDay,d1:d.d1,t1:d.allDay?null:d.t1,d2:d.d2,t2:d.allDay?null:d.t2,cal:d.cal,color:d.color||null,rec:d.rec||null,loc:d.loc.trim(),desc:d.desc.trim(),guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,remind:d.remind??null}:{title:d.title.trim(),d1:d.d1||null,t1:d.d1&&d.t1||null,list:d.list,rec:d.d1&&d.rec||null,guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,desc:d.desc.trim(),remind:d.remind??null};
 const opt=(v,t,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(t)}</option>`;
 function recOpts(d){
@@ -554,11 +564,13 @@ const LOJAS=['Matriz','Guarani','Vila Rosa','Mercado Roselândia','Frederico Lin
 function rowsH(d,full){
   const R=(i,h,c='')=>`<div class="fr${c}">${ic(i)}<div>${h}</div></div>`,ch=choqueH(d,d.src&&raiz(d.src.it),1),gs=R('group',ppl(d)),tm=R('schedule',timeRow(d,full))+`<div class="fr choq" id="f-choq" role="status"${ch?'':' hidden'}>${ic('event_busy')}<div>${ch}</div></div>`+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>${rot(d.forn)} ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome, CNPJ ou CPF" aria-label="Fornecedor: nome, CNPJ ou CPF" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
   const rm=R('notifications',`<select class="f" id="f-rem" data-x="rem" aria-label="Notificação">${remL(d.kind,d.allDay).map(([v,t])=>opt(String(v),t,v===(d.remind??null))).join('')}</select>`);
-  if(d.kind==='t')return tm+(d.t1?rm:'')+gs+R('task_alt',`<select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>`)+ds;
+  /* na agenda do assistente: sem convidados, e o aviso, a cor e a agenda são escolha dele */
+  const as=d.src?[]:subs(),pr=d.para&&d.src?R('person',`Agenda de ${esc(pnome(d.para))}`):as.length?R('person',`<select class="f" id="f-para" data-x="para" aria-label="Na agenda de quem">${opt('','Na minha agenda',!d.para)}${as.map(p=>opt(p.id,'Na agenda de '+p.nome,p.id===d.para)).join('')}</select>${d.para?`<small class="dica">Entra direto, sem convite, com o seu nome. Só você altera ou exclui.</small>`:''}`):'';
+  if(d.kind==='t')return pr+tm+(d.para?'':(d.t1?rm:'')+gs+R('task_alt',`<select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>`))+ds;
   const loc=R('location_on',`<input class="f" id="f-loc" data-f="loc" list="lojas" maxlength="300" placeholder="Adicionar local" aria-label="Local" autocomplete="off" value="${esc(d.loc)}"><datalist id="lojas">${LOJAS.map(l=>`<option value="${l}">`).join('')}</datalist>`),
   cal=R('calendar_today',`<div class="fl"><select class="f" id="f-cal" data-x="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(d).id)).join('')}</select><button class="f" id="f-color" data-x="color" aria-label="Cor do evento" title="Cor do evento"><span style="${cv(hex(d.color,calOf(d).color))};display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--c);vertical-align:-3px"></span></button></div>`);
-  if(!full)return tm+rm+gs+loc+cal+ds;
-  return`<div class="two"><div class="pn">${tm+loc+rm+cal+ds}</div><div class="pn"><h3>Convidados</h3>${gs}</div></div>`;
+  if(!full)return pr+tm+(d.para?loc:rm+gs+loc+cal)+ds;
+  return`<div class="two"><div class="pn">${pr+tm+loc+(d.para?'':rm+cal)+ds}</div>${d.para?'':`<div class="pn"><h3>Convidados</h3>${gs}</div>`}</div>`;
 }
 function formH(d,full){
   const ed=!!d.src,t=`<input class="ttl" id="f-title" data-f="title" maxlength="200" autocomplete="off" placeholder="${d.kind==='t'?'Adicionar título da tarefa':'Adicionar título'}" aria-label="Título" value="${esc(d.title)}">`;
@@ -603,10 +615,10 @@ function openForm(d,rect,full){
     const b=$('[data-x=save]',root);b.disabled=true;
     const body=cid(d),t=d.kind==='t',C=t?'tasks':'events',[fa,fb]=faixa();let ok;
     /* salvou numa data fora da tela: avisa a data e leva a agenda até lá */
-    const fora=S.mode==='cal'&&!Q&&body.d1&&(body.d1>fb||!body.rec&&(body.d2||body.d1)<fa),msg=(t?'Tarefa salva':'Evento salvo')+(fora?` em ${dShort(body.d1)}`:'');
+    const fora=S.mode==='cal'&&!Q&&body.d1&&(body.d1>fb||!body.rec&&(body.d2||body.d1)<fa),msg=(d.para&&!d.src?`${t?'Tarefa incluída':'Evento incluído'} na agenda de ${pnome(d.para)}`:t?'Tarefa salva':'Evento salvo')+(fora?` em ${dShort(body.d1)}`:'');
     if(d.src)ok=await applyEdit(d.src,body,msg,JSON.stringify(body.rec)!==JSON.stringify(body.d1&&d.src.d1?shiftRec(JSON.parse(d.r0),diff(d.src.d1,body.d1)):JSON.parse(d.r0)));
-    else ok=await commit([[C,newId(),{...body,ex:[],...(t?{done:{}}:{})}]],msg);
-    if(ok){if(t)S.llist=d.list;else S.lcal=d.cal;if(!d.src&&!t)delete S.hide[d.cal];if(!d.src&&t)delete S.hide._t;save();E.close();if(fora)go(body.d1)}else b.disabled=false;
+    else ok=await commit([[C,newId(),{...body,ex:[],...(t?{done:{}}:{})},d.para||ME.id]],msg);
+    if(ok){if(d.para)delete S.phide[d.para];else{if(t)S.llist=d.list;else S.lcal=d.cal;if(!d.src&&!t)delete S.hide[d.cal];if(!d.src&&t)delete S.hide._t}save();E.close();if(fora)go(body.d1)}else b.disabled=false;
   };
   root.addEventListener('focusin',e=>{if(sug&&!sug.el.contains(e.target)&&!/^f-(forn|guests)$/.test(e.target.id))closePop(sug)});
   root.addEventListener('input',e=>{const t=e.target;if(t.id==='f-forn'){d.fq=t.value;d.dirty=1;sugere()}if(t.dataset.f){d[t.dataset.f]=t.value;d.dirty=1;if(t.dataset.f==='title'&&!full){const g=$('.ghost b,.ghost .tt');if(g)g.textContent=t.value||'(Sem título)'}}if(t.id==='f-guests'){d.gq=t.value;d.dirty=1;sugereG()}});
@@ -616,6 +628,7 @@ function openForm(d,rect,full){
     if(x==='t1')setStart(d.d1,v||null);
     if(x==='t2'){if(v[0]==='+')[d.d2,d.t2]=unabs(abs(d.d1,d.t1)+ +v.slice(1));else d.t2=v}
     if(x==='all'){d.allDay=t.checked;d.remind=t.checked?null:avs();if(!t.checked&&(d.d1!==d.d2||abs(d.d2,d.t2)<=abs(d.d1,d.t1)))[d.d2,d.t2]=unabs(abs(d.d1,d.t1)+60)}
+    if(x==='para'){d.para=v||null;if(v){d.guests=[];d.gq=''}}
     if(x==='cal'){d.cal=v;d.color=null}if(x==='list')d.list=v;if(x==='rem')d.remind=v==='null'?null:+v;
     if(x==='rec'){if(v==='c'){const r=await custom(d);if(r)d.rec=r}else d.rec=d.ro[v]&&{...d.ro[v]}}
     draw();
@@ -849,9 +862,9 @@ async function mudaAcesso(id,papel,rs){
   if(error)return erro(error,'Não foi possível mudar o acesso. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
-const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Quem for marcado e ${esc(p.nome)} passam a ver a agenda um do outro, sem poder alterar.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
+const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Quem for marcado e ${esc(p.nome)} passam a ver a agenda um do outro. Quem for marcado também inclui atividades na agenda de ${esc(p.nome)}.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
 function pessoas(){
-  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> e responsável veem também a agenda um do outro, sem alterar. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
+  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> e responsável veem também a agenda um do outro, e o responsável inclui atividades na do assistente. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
     d.className='largo';let sig='';
     const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
     const draw=f=>{
@@ -906,6 +919,7 @@ async function grava(id,o){
 const perfil=async(id,o,msg)=>snack(await grava(id,o)||msg);
 function pesMenu(b,id){
   const p=pes(id);if(!p)return;const its=[{t:'Ver somente esta pessoa',f(){S.phide=Object.fromEntries(team().filter(o=>o.id!==id).map(o=>[o.id,1]));for(const o of[...cals().map(o=>o.id),'_t'])S.hide[o]=1;for(const l of lists())S.lhide[l.id]=1;save();render()}},{t:'Ver todas',f(){S.phide={};S.hide={};S.lhide={};save();render()}}];
+  if(p.ativo&&assi().includes(id))its.unshift({t:'Incluir evento na agenda',ic:'event',f:()=>openForm(blank({para:id}))},{t:'Incluir tarefa na agenda',ic:'task_alt',f:()=>openForm(blank({kind:'t',t1:null,para:id}))},'-');
   if(master())its.push('-',{t:'Assistentes'+(assi(id).length?` (${assi(id).length})`:''),ic:'group',f:()=>assistentes(id)},{t:'Comprador no Sysmo',ic:'storefront',f:()=>comprador(id)});
   if(master()&&p.papel!=='master')its.push('-',{html:palette(p.cor)},'-',{t:'Mudar nome',ic:'edit',async f(){const o=await nameDlg('Mudar nome',{name:p.nome});if(o)perfil(id,{nome:o.name},'Nome alterado')}},{t:'Definir nova senha',ic:'lock',f:()=>novaSenha(p)},p.ativo?{t:'Bloquear acesso',ic:'block',async f(){if(await dlg(`<h3>Bloquear ${esc(p.nome)}?</h3><p>A pessoa deixa de ver a agenda na hora. Os compromissos dela continuam guardados e visíveis para você.</p><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Bloquear</button></div>`))perfil(id,{ativo:false},'Acesso bloqueado')}}:{t:'Liberar acesso',ic:'check',f:()=>perfil(id,{ativo:true},'Acesso liberado')});
   menu(b,its,{color:c=>perfil(id,{cor:c},'Cor alterada')});
@@ -916,7 +930,7 @@ function setMenu(b,s){
 }
 async function assistentes(id){
   const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente em Configurações > Pessoas e acessos.');
-  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado e ${esc(pes(id).nome)} passam a ver a agenda um do outro, sem poder alterar. As demais agendas continuam fechadas para eles.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
+  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado e ${esc(pes(id).nome)} passam a ver a agenda um do outro. ${esc(pes(id).nome)} também inclui atividades na agenda de quem for marcado. As demais agendas continuam fechadas para eles.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
   if(!v)return;const nv=v.filter(a=>!at.has(a)),sai=[...at].filter(a=>!v.includes(a));if(!nv.length&&!sai.length)return;
   let e=null;if(nv.length)e=(await sb.from('vinculos').insert(nv.map(a=>({assistente:a,responsavel:id})))).error;
   for(const a of sai)if(!e)e=(await sb.from('vinculos').delete().eq('responsavel',id).eq('assistente',a)).error;
@@ -945,6 +959,7 @@ document.addEventListener('click',e=>{
   if(b=q('[data-go]'))return qx(),go(b.dataset.go,'d');
   if(b=q('[data-pm]'))return pesMenu(b,b.dataset.pm);if(b=q('[data-st]'))return setMenu(b,b.dataset.st);if(q('.fp')){if(b=q('[data-fv]')){S.fv=b.dataset.fv;save();$('#fp-l').scrollTop=0;return drawForn()}if(b=q('[data-ff]'))return ficha(b.dataset.ff);if(b=q('[data-fc]'))return cadContato(b.dataset.fc);if(b=q('[data-fm]'))return fornMenu(b,b.dataset.fm);return}if(b=q('[data-lib]'))return perfil(b.dataset.lib,{ativo:true},'Acesso liberado');
   if(b=q('[data-cm]'))return calMenu(b,b.dataset.cm);if(b=q('[data-lm]'))return listMenu(b,b.dataset.lm);
+  if(b=q('[data-addp]'))return openForm(blank({kind:'t',d1:null,t1:null,para:b.dataset.addp}),rc(b));
   if(b=q('[data-addt]'))return openForm(blank({kind:'t',d1:null,t1:null,list:b.dataset.addt}),rc(b));
   if(q('#side')){if(b=q('[data-mm]')){miniM=b.dataset.mm;render()}else if(b=q('[data-d]'))go(b.dataset.d,S.view==='y'?'d':undefined);return}
   if(q('.yr')&&(b=q('[data-d]')))return dayPop(b.dataset.d,rc(b));
@@ -982,7 +997,7 @@ addEventListener('pointermove',e=>{
 addEventListener('pointerup',async()=>{
   const g=drag;if(!g||g.end)return;if(!g.moved||!g.pv){drag=null;return}g.end=true;
   noClick=true;setTimeout(()=>{noClick=false},60);
-  if(g.x){const p=g.pv,x=g.x;if(p.d1!==x.d1||p.t1!==x.t1||p.d2!==x.d2||(x.kind==='e'&&p.t2!==x.t2)){const n={kind:x.kind,allDay:x.allDay,...p,t1:x.allDay?null:p.t1,guests:x.it.guests},id=raiz(x.it);await buscaO(n,id,1);const ch=choqueH(n,id);if(!ch||await ocupado(ch,'Mover mesmo assim'))await moveTo(x,p)}if(drag===g)drag=null;render();return}
+  if(g.x){const p=g.pv,x=g.x;if(p.d1!==x.d1||p.t1!==x.t1||p.d2!==x.d2||(x.kind==='e'&&p.t2!==x.t2)){const n={kind:x.kind,allDay:x.allDay,...p,t1:x.allDay?null:p.t1,guests:x.it.guests,para:own(x.it)?null:x.it._d},id=raiz(x.it);await buscaO(n,id,1);const ch=choqueH(n,id);if(!ch||await ocupado(ch,'Mover mesmo assim'))await moveTo(x,p)}if(drag===g)drag=null;render();return}
   drag=null;openForm(blank({...g.pv,...(g.pv.allDay?{remind:null}:{})}));
 });
 addEventListener('pointercancel',()=>{if(drag){drag=null;render()}});
@@ -1046,13 +1061,13 @@ function cartao(k,key,t,tx,ver){
 }
 const ck=c=>`c:${c.item}:${c.pessoa}`,abreN=()=>notif($('#top [data-a=notif]'));
 /* o cartão some quando o assunto já foi resolvido, aqui ou em outro aparelho */
-const vivo=k=>{if(k[0]==='p')return lateTasks().length+deHoje().length>0;if(k[0]==='n')return pedidos().length+novas().length>0;if(k[0]==='c')return[...pedidos(),...novas()].some(o=>ck(o.c)===k);const y=byKey(k);return!!y&&!y.done};
+const vivo=k=>{if(k[0]==='p')return lateTasks().length+deHoje().length>0;if(k[0]==='n')return pedidos().length+novas().length+novasPor().length>0;if(k[0]==='c')return[...pedidos(),...novas()].some(o=>ck(o.c)===k)||novasPor().some(o=>'c:'+o.o.id===k);const y=byKey(k);return!!y&&!y.done};
 function remind(){
   const n=nowA();
   for(const r of $$('#rems [data-rk]'))if(!vivo(r.dataset.rk))baixa(r.dataset.rk);
-  const cs=[...pedidos().map(({c,x})=>[c,x,'p',`${gname({id:c.de})} convidou você`]),...novas().map(({c,x})=>{const eu=c.pessoa===ME.id,v=eu?c.novo_convidado:c.novo_dono;return[c,x,v,`${gname({id:eu?c.de:c.pessoa})} ${NOV[v]}`]})].map(([c,x,v,t])=>[ck(c),`${ck(c)}@${v}${c.mudou_em}`,t,`${x.title} · ${x.d1?when(x):'Sem data'}`]).filter(o=>!seen.includes(o[1]));
+  const cs=[...pedidos().map(({c,x})=>[c,x,'p',`${gname({id:c.de})} convidou você`]),...novas().map(({c,x})=>{const eu=c.pessoa===ME.id,v=eu?c.novo_convidado:c.novo_dono;return[c,x,v,`${gname({id:eu?c.de:c.pessoa})} ${NOV[v]}`]})].map(([c,x,v,t])=>[ck(c),`${ck(c)}@${v}${c.mudou_em}`,t,`${x.title} · ${x.d1?when(x):'Sem data'}`]).concat(novasPor().map(({o,n,q,x})=>['c:'+o.id,`c:${o.id}@${n}${o._v}`,`${q} ${NOV[n]}`,`${x.title} · ${x.d1?when(x):'Sem data'}`])).filter(o=>!seen.includes(o[1]));
   /* chegou muita coisa de uma vez: um cartão só */
-  if(cs.length>3){marca(cs.slice(1).map(o=>o[1]));cartao('n',cs[0][1],`${cs.length} notificações novas`,'Convites e respostas de convites',abreN)}else for(const o of cs)cartao(...o,abreN);
+  if(cs.length>3){marca(cs.slice(1).map(o=>o[1]));cartao('n',cs[0][1],`${cs.length} notificações novas`,'Convites, respostas e atividades incluídas',abreN)}else for(const o of cs)cartao(...o,abreN);
   /* uma vez por dia, a partir das 7h */
   const a=lateTasks().length,h=deHoje().length;if(a+h&&lido&&nowM()>=420)cartao('p','p@'+today(),a+h>1?'Tarefas pendentes':'Tarefa pendente',[a?`${a} ${a>1?'atrasadas':'atrasada'}`:'',h?`${h} para hoje`:''].filter(Boolean).join(' e '),abreN);
   for(const x of inst(today(),add(today(),8),true)){
