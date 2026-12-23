@@ -869,10 +869,12 @@ async function novaPessoa(){
   let fim=null;
   await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div><label class="cp">Visual<select class="f" id="np-v"><option value="padrao">Padrão</option><option value="outlook">Estilo Outlook</option></select></label><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
     const v=s=>$(s,d).value,er=t=>{$('#np-e',d).textContent=t};
+    /* o Supabase recusa acento no e-mail: tira na hora, para o master ver como o usuário fica */
+    $('#np-u',d).onchange=e=>{e.target.value=nrm(e.target.value).trim()};
     $('#np-a',d).onchange=()=>{$('#np-r',d).hidden=v('#np-a')!=='assistente'};
     $('[data-x=criar]',d).onclick=async e=>{
-      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),vi=v('#np-v'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=v('#np-u').trim().toLowerCase();
-      const m=!n?'Digite o nome.':!u?'Digite o usuário.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':'';
+      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),vi=v('#np-v'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=nrm(v('#np-u')).trim();
+      const m=!n?'Digite o nome.':!u?'Digite o usuário.':/[^a-z0-9._+@-]/.test(u)?'No usuário, use só letras, números, ponto ou traço, sem espaço.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':'';
       er(m);if(m)return;if(!u.includes('@'))u+='@'+CFG.dominio;
       b.disabled=true;b.textContent='Criando…';
       const{data,error}=await sb.functions.invoke('criar-pessoa',{body:{email:u,senha:s}});
@@ -1066,7 +1068,7 @@ async function abrir(uid){
   addEventListener('online',()=>{le();leF()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lido>60000){le();leF()}});
 }
 $('#entrar').addEventListener('submit',async e=>{
-  e.preventDefault();const b=$('#ok'),er=$('#login-err');let u=$('#usuario').value.trim().toLowerCase();er.textContent='';
+  e.preventDefault();const b=$('#ok'),er=$('#login-err');let u=nrm($('#usuario').value).trim();er.textContent='';
   if(!u||!$('#senha').value){er.textContent='Preencha o usuário e a senha.';return}
   if(!u.includes('@')){if(!CFG.dominio){er.textContent='Digite o e-mail completo.';return}u+='@'+CFG.dominio}
   b.disabled=true;manter=$('#manter').checked;
