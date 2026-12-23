@@ -34,7 +34,7 @@ const WD=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira'
 const wkStart=d=>add(d,-((dow(d)-(S.mon?1:0)+7)%7));
 
 /* ---------- cores ---------- */
-const COLORS=[['Tomate','#d50000'],['Flamingo','#e67c73'],['Tangerina','#f4511e'],['Banana','#f6bf26'],['Sálvia','#33b679'],['Manjericão','#0b8043'],['Pavão','#039be5'],['Mirtilo','#3f51b5'],['Lavanda','#7986cb'],['Uva','#8e24aa'],['Grafite','#616161'],['Azul Osana','#00a9e0'],['Marinho Osana','#003865'],['Laranja Osana','#ffb81c']];
+const COLORS=[['Rabanete','#ad1457'],['Flor de cerejeira','#d81b60'],['Flamingo','#e67c73'],['Tomate','#d50000'],['Tangerina','#f4511e'],['Abóbora','#ef6c00'],['Manga','#f09300'],['Banana','#f6bf26'],['Cidra','#e4c441'],['Abacate','#c0ca33'],['Pistache','#7cb342'],['Manjericão','#0b8043'],['Sálvia','#33b679'],['Eucalipto','#009688'],['Pavão','#039be5'],['Cobalto','#4285f4'],['Lavanda','#7986cb'],['Mirtilo','#3f51b5'],['Glicínia','#b39ddb'],['Ametista','#9e69af'],['Uva','#8e24aa'],['Cacau','#795548'],['Grafite','#616161'],['Bétula','#a79b8e'],['Azul Osana','#00a9e0'],['Marinho Osana','#003865'],['Laranja Osana','#ffb81c']];
 const hex=(c,d)=>/^#[0-9a-f]{6}$/i.test(c||'')?c:d;
 const inkOn=c=>{const L=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4),l=.2126*L[0]+.7152*L[1]+.0722*L[2];return 1.05/(l+.05)>3.6?'#fff':'#1f1f1f'};
 const cv=c=>`--c:${c};--t:${inkOn(c)}`;
@@ -52,10 +52,11 @@ const save=()=>{try{const{date,...r}=S;if(innerWidth<=900)delete r.noside;localS
 const DB={cals:[],lists:[],events:[],tasks:[]};
 let sb=null,ME={id:null},PES=[],VIN=[],Q='',INST=new Map(),ED=null,drag=null,noClick=false,allOpen=false,fresh=true;
 const canW=()=>!!ME.id,own=o=>!o._d||o._d===ME.id,master=()=>ME.papel==='master';
-/* vínculos: assistente e responsável veem a agenda um do outro. O responsável também inclui atividades na do assistente; no resto, nenhum altera nada na do outro */
-const resp=(id=ME.id)=>VIN.filter(v=>v.assistente===id).map(v=>v.responsavel),assi=(id=ME.id)=>VIN.filter(v=>v.responsavel===id).map(v=>v.assistente),liga=id=>resp().includes(id)||assi().includes(id),nomes=ids=>ids.map(i=>pes(i)?.nome).filter(Boolean).join(', ');
+/* vínculos: o responsável vê a agenda do assistente; o assistente só vê a do responsável do setor Comercial (quem garante é o banco, privado.visiveis). O responsável também inclui atividades na do assistente; no resto, nenhum altera nada na do outro */
+const resp=(id=ME.id)=>VIN.filter(v=>v.assistente===id).map(v=>v.responsavel),assi=(id=ME.id)=>VIN.filter(v=>v.responsavel===id).map(v=>v.assistente),abre=id=>(pes(id)?.setor||'').toLowerCase()==='comercial',liga=id=>assi().includes(id)||resp().includes(id)&&abre(id),nomes=ids=>ids.map(i=>pes(i)?.nome).filter(Boolean).join(', ');
 const pes=id=>PES.find(p=>p.id===id),team=()=>PES.filter(p=>p.id!==ME.id&&(master()||liga(p.id))),pcor=id=>hex(pes(id)?.cor,'#616161'),tagOf=o=>own(o)?'':pes(o._d)?.nome||'Equipe';
 const cals=()=>{const l=DB.cals.filter(own);return l.length?l:[{id:'c-'+ME.id,name:'Minha agenda',color:'#003865'}]};
+const corT=()=>hex(S.tcolor,'#3f51b5');
 const lists=()=>{const l=DB.lists.filter(own);return l.length?l:[{id:'l-'+ME.id,name:'Minhas tarefas'}]};
 const calOf=e=>own(e)?cals().find(c=>c.id===e.cal)||cals()[0]:DB.cals.find(c=>c.id===e.cal&&c._d===e._d)||{id:'',name:'Agenda',color:'#616161'};
 const listOf=t=>own(t)?lists().find(l=>l.id===t.list)||lists()[0]:DB.lists.find(l=>l.id===t.list&&l._d===t._d)||{id:'',name:'Tarefas'};
@@ -123,7 +124,7 @@ function fin(x){
 }
 const mkE=(it,d)=>fin({kind:'e',k:`e:${it.id}|${d}`,it,d,d1:d,d2:add(d,diff(it.d1,it.d2)),t1:it.t1,t2:it.t2,allDay:!!it.allDay,title:it.title||'(Sem título)',tag:tagOf(it),color:own(it)?hex(it.color,calOf(it).color):pcor(it._d)});
 const dk=(it,d)=>it.rec?d:'x';
-function mkT(it,d){const x={kind:'t',k:`t:${it.id}|${d||''}`,it,d,d1:d,d2:d,t1:it.t1,allDay:!it.t1,title:it.title||'(Sem título)',tag:tagOf(it),color:own(it)?hex(S.tcolor,'#3f51b5'):pcor(it._d),done:!!it.done[dk(it,d)]};if(d)fin(x);x.late=!!d&&!x.done&&(x.allDay?d<today():x.a0<nowA());return x}
+function mkT(it,d){const x={kind:'t',k:`t:${it.id}|${d||''}`,it,d,d1:d,d2:d,t1:it.t1,allDay:!it.t1,title:it.title||'(Sem título)',tag:tagOf(it),color:own(it)?hex(it.color,corT()):pcor(it._d),done:!!it.done[dk(it,d)]};if(d)fin(x);x.late=!!d&&!x.done&&(x.allDay?d<today():x.a0<nowA());return x}
 const mkH=h=>fin({kind:'h',k:`h:${h.id}|${h.d}`,it:h,d:h.d,d1:h.d,d2:h.d,allDay:true,title:h.title,color:'#0b8043'});
 function byKey(k){const[h,d]=k.split('|'),id=h.slice(2);if(h[0]==='h'){const o=hol(+id.slice(0,4)).find(o=>o.id===id);return o&&mkH(o)}const it=DB[h[0]==='e'?'events':'tasks'].find(i=>i.id===id);if(!it||(d&&!occ(it,d,d).includes(d)))return null;return h[0]==='e'?mkE(it,d):mkT(it,d||null)}
 const byTime=(a,b)=>b.bar-a.bar||(a.bar?a.d1<b.d1?-1:a.d1>b.d1?1:diff(b.d1,b.e)-diff(a.d1,a.e):a.a0-b.a0||b.a1-a.a1)||a.title.localeCompare(b.title);
@@ -138,7 +139,7 @@ function inst(a,b,every){
     out=out.filter(x=>x.kind==='h'||v.get(x.kind+raiz(x.it)+x.d)===x&&(x.kind!=='t'||S.showDone||!x.done));
     if(drag?.pv){const x=drag.x&&out.find(o=>o.k===drag.x.k);if(x)fin(Object.assign(x,drag.pv));else if(!drag.x)out.push(fin({kind:'g',k:'g',it:{},title:'(Sem título)',color:cals()[0].color,...drag.pv}))}
     const r=ED&&!ED.full&&!ED.dr.src?ED.dr:null;
-    if(r&&r.d1)out.push(fin({kind:'g',k:'g',it:{},title:r.title||(r.kind==='e'?'(Sem título)':'(Nova tarefa)'),color:r.kind==='e'?hex(r.color,calOf(r).color):hex(S.tcolor,'#3f51b5'),allDay:r.kind==='e'?r.allDay:!r.t1,d1:r.d1,d2:r.kind==='e'?r.d2:r.d1,t1:r.t1,t2:r.kind==='e'?r.t2:hhmm(Math.min(1439,mins(r.t1||'00:00')+30))}));
+    if(r&&r.d1)out.push(fin({kind:'g',k:'g',it:{},title:r.title||(r.kind==='e'?'(Sem título)':'(Nova tarefa)'),color:hex(r.color,padrao(r)),allDay:r.kind==='e'?r.allDay:!r.t1,d1:r.d1,d2:r.kind==='e'?r.d2:r.d1,t1:r.t1,t2:r.kind==='e'?r.t2:hhmm(Math.min(1439,mins(r.t1||'00:00')+30))}));
   }
   return out.sort(byTime);
 }
@@ -148,6 +149,8 @@ const lateTasks=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1&&x.d1<to
 const reg=x=>(INST.set(x.k,x),x);
 const ttl=x=>{const f=x.it?.forn&&FORN.get(x.it.forn)?.razao;return x.title+(f&&!nrm(x.title).includes(nrm(f))?' · '+f:'')+(x.tag?' · '+x.tag:'')};
 const st=x=>(x.done?' done':x.past?' past':'')+(x.kind==='g'?' ghost':'')+(x.kind==='t'?' tk':'')+(drag?.moved&&drag.x?.k===x.k?' drag':'');
+/* cor de quem não tem cor própria: a da agenda, ou a das Tarefas */
+const padrao=o=>o.kind==='t'?corT():calOf(o).color;
 /* bolinha da tarefa: clicar nela conclui direto no calendário; no resto da tarefa, abre os detalhes */
 const tic=x=>{if(x.kind!=='t')return'';const i=ic(x.done?'check_circle':'radio_button_unchecked');return own(x.it)?`<span class="tck" data-ck="${esc(x.k)}" title="${x.done?'Marcar como não concluída':'Marcar como concluída'}">${i}</span>`:i};
 const when=x=>x.allDay?(x.d1===x.d2?dLong(x.d1):`${dShort(x.d1)} – ${dShort(x.d2)}`):x.kind==='t'?`${dLong(x.d1)}, ${x.t1}`:x.d1===x.d2?`${dLong(x.d1)}, ${x.t1} – ${x.t2}`:`${dShort(x.d1)}, ${x.t1} – ${dShort(x.d2)}, ${x.t2}`;
@@ -223,7 +226,7 @@ function taskRow(x){
   if(x.d1)tg.push(`<span class="tag${x.late?' late':x.d1===T?' hj':''}">${ic(x.it.rec?'event_repeat':'event')}${x.d1===T?'Hoje':x.d1===add(T,1)?'Amanhã':x.d1===add(T,-1)?'Ontem':dShort(x.d1)}${x.t1?', '+x.t1:''}</span>`);
   if(x.it.forn)tg.push(`<span class="tag">${ic('storefront')}${esc(fnome(x.it.forn))}</span>`);
   if(x.it.por)tg.push(`<span class="tag">${ic('person')}Incluída por ${x.it.por.id===ME.id?'você':esc(gname(x.it.por))}</span>`);
-  return`<div class="tk1${x.done?' done':''}">${own(x.it)?`<button class="ck" data-ck="${esc(x.k)}" role="checkbox" aria-checked="${x.done}" aria-label="${x.done?'Marcar como não concluída':'Marcar como concluída'}: ${esc(x.title)}">${ic(x.done?'check_circle':'radio_button_unchecked')}</button>`:`<span class="ck ro" title="${x.done?'Concluída':'Pendente'}">${ic(x.done?'check_circle':'radio_button_unchecked')}</span>`}<button class="tx" data-k="${esc(x.k)}"><span>${esc(x.title)}</span>${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${tg.length?`<div class="tags">${tg.join('')}</div>`:''}</button></div>`;
+  return`<div class="tk1${x.done?' done':''}">${own(x.it)?`<button class="ck"${hex(x.it.color)?` style="color:${x.color}"`:''} data-ck="${esc(x.k)}" role="checkbox" aria-checked="${x.done}" aria-label="${x.done?'Marcar como não concluída':'Marcar como concluída'}: ${esc(x.title)}">${ic(x.done?'check_circle':'radio_button_unchecked')}</button>`:`<span class="ck ro" title="${x.done?'Concluída':'Pendente'}">${ic(x.done?'check_circle':'radio_button_unchecked')}</span>`}<button class="tx" data-k="${esc(x.k)}"><span>${esc(x.title)}</span>${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${tg.length?`<div class="tags">${tg.join('')}</div>`:''}</button></div>`;
 }
 function vTasks(){
   const xs=DB.tasks.map(curTask).filter(Boolean).sort((a,b)=>(a.d1||'9')<(b.d1||'9')?-1:(a.d1||'9')>(b.d1||'9')?1:(a.t1||'')<(b.t1||'')?-1:1),first=lists()[0].id,ids=new Set(lists().map(l=>l.id)),dn=x=>Math.max(0,...Object.values(x.it.done).map(Number));
@@ -417,6 +420,12 @@ async function applyEdit(x,body,msg,recCh){
   else{nb.ex=[];if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{}}
   return commit([[C,cur.id,nb]],msg);
 }
+/* a cor é de cada pessoa: não muda a dos convidados nem a de quem incluiu. Numa repetição só dela, pergunta em quais datas */
+async function pinta(x,c){
+  const cur=live(x);if(!cur||hex(cur.color,null)===c)return;
+  if(cur.rec&&edita(cur)&&!cur.guests.length)return applyEdit(x,{color:c,d1:x.d1,...(x.kind==='e'?{d2:x.d2}:{}),rec:cur.rec},'Cor alterada');
+  return commit([[colOf(x),cur.id,{...clean(cur),color:c}]],'Cor alterada');
+}
 async function remove(x){
   const C=colOf(x),cur=live(x),t=x.kind==='t';if(!cur)return true;const base=clean(cur),msg=t?'Tarefa excluída':'Evento excluído';
   if(cur.org)return sai(cur,t);
@@ -455,10 +464,18 @@ const rc=e=>e.getBoundingClientRect();
 function menu(at,items,o={}){
   const p=pop(items.map((m,i)=>m==='-'?'<hr>':m.html||`<button class="mi" role="menuitem" data-i="${i}">${m.ic!==undefined?ic(m.ic):''}<span>${esc(m.t)}</span>${m.k?`<kbd>${m.k}</kbd>`:''}</button>`).join(''),'menu',at.left!==undefined?at:rc(at),o);
   p.el.setAttribute('role','menu');
-  p.el.addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-pc]');if(!b)return;closePop(p);b.dataset.pc?o.color(b.dataset.pc):items[b.dataset.i].f()});
+  p.el.addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-pc]');if(!b)return;closePop(p);'pc'in b.dataset?o.color(b.dataset.pc||null):items[b.dataset.i].f()});
+  p.el.addEventListener('change',e=>{if(e.target.type==='color'){closePop(p);o.color(e.target.value)}});
   if(!o.keep)$('button',p.el)?.focus();return p;
 }
 const palette=(cur)=>`<div class="pal">${COLORS.map(([n,c])=>`<button data-pc="${c}" style="${cv(c)}" title="${n}" aria-label="Cor ${n}">${c===cur?ic('check'):''}</button>`).join('')}</div>`;
+/* cores nos menus: o lápis escolhe qualquer cor; "Padrão" volta à cor da agenda */
+const cores=(cur,pad)=>{const c=hex(cur,''),on=c&&!COLORS.some(o=>o[1]===c);return`<label class="lp${on?' on':''}" title="Escolher outra cor"${on?` style="${cv(c)}"`:''}><input type="color" value="${c||pad||'#003865'}" aria-label="Escolher outra cor">${ic('edit')}</label>${palette(c)}${pad?`<button class="pd" role="menuitem" data-pc=""><i style="${cv(pad)}">${c?'':ic('check')}</i>Padrão</button>`:''}`};
+/* botão direito num evento ou numa tarefa */
+function itemMenu(x,at){
+  const meu=own(x.it),sai=meu&&x.it.org,ex=edita(x.it)||sai;if(x.kind==='h'||!meu&&!ex)return false;
+  menu(at,[ex&&{t:sai?'Tirar da minha agenda':'Excluir',ic:'delete',f:()=>remove(x)},ex&&meu&&'-',meu&&{html:cores(x.it.color,padrao({...x.it,kind:x.kind}))}].filter(Boolean),{color:c=>pinta(x,c)});return true;
+}
 function dlg(html,init){return new Promise(r=>{
   const d=document.createElement('dialog');d.innerHTML=html;document.body.append(d);
   const done=v=>{const o=d.get?d.get(v):v;if(o===undefined)return;r(o);d.close()};
@@ -539,7 +556,7 @@ function notif(b){
 const lastCal=()=>cals().find(c=>c.id===S.lcal)?.id||cals()[0].id,lastList=()=>lists().find(l=>l.id===S.llist)?.id||lists()[0].id;
 function blank(o={}){const n=Math.min(22,new Date().getHours()+1),d=S.date;return{kind:'e',title:'',desc:'',loc:'',allDay:false,d1:d,t1:hhmm((d===today()?n:9)*60),d2:d,t2:hhmm((d===today()?n+1:10)*60%1440),cal:lastCal(),list:lastList(),color:null,rec:null,guests:[],forn:null,remind:o.allDay?null:avs(),...o}}
 function fromInst(x){const i=x.it,b=blank();return{...b,...clean(i),kind:x.kind,d1:x.d1,d2:x.d2||x.d1||b.d2,t1:i.t1||(x.kind==='t'?null:b.t1),t2:i.t2||b.t2,remind:lemb(x.kind,i),rec:i.rec&&{...i.rec},guests:(i.guests||[]).filter(g=>g.id),para:own(i)?null:i._d,src:x,r0:JSON.stringify(i.rec||null)}}
-const cid=d=>d.kind==='e'?{title:d.title.trim(),allDay:!!d.allDay,d1:d.d1,t1:d.allDay?null:d.t1,d2:d.d2,t2:d.allDay?null:d.t2,cal:d.cal,color:d.color||null,rec:d.rec||null,loc:d.loc.trim(),desc:d.desc.trim(),guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,remind:d.remind??null}:{title:d.title.trim(),d1:d.d1||null,t1:d.d1&&d.t1||null,list:d.list,rec:d.d1&&d.rec||null,guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,desc:d.desc.trim(),remind:d.remind??null};
+const cid=d=>d.kind==='e'?{title:d.title.trim(),allDay:!!d.allDay,d1:d.d1,t1:d.allDay?null:d.t1,d2:d.d2,t2:d.allDay?null:d.t2,cal:d.cal,color:d.color||null,rec:d.rec||null,loc:d.loc.trim(),desc:d.desc.trim(),guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,remind:d.remind??null}:{title:d.title.trim(),d1:d.d1||null,t1:d.d1&&d.t1||null,list:d.list,rec:d.d1&&d.rec||null,guests:d.guests.map(g=>({id:g.id,n:gname(g)})),forn:d.forn||null,desc:d.desc.trim(),color:d.color||null,remind:d.remind??null};
 const opt=(v,t,s)=>`<option value="${esc(v)}"${s?' selected':''}>${esc(t)}</option>`;
 function recOpts(d){
   const s=d.d1,k=Math.ceil(D(s).getDate()/7),lastW=D(s).getDate()+7>mdays(D(s).getFullYear(),D(s).getMonth());
@@ -565,10 +582,10 @@ function rowsH(d,full){
   const R=(i,h,c='')=>`<div class="fr${c}">${ic(i)}<div>${h}</div></div>`,ch=choqueH(d,d.src&&raiz(d.src.it),1),gs=R('group',ppl(d)),tm=R('schedule',timeRow(d,full))+`<div class="fr choq" id="f-choq" role="status"${ch?'':' hidden'}>${ic('event_busy')}<div>${ch}</div></div>`+R('storefront',d.forn?`<div class="ff"><div class="fsel">${esc(fnome(d.forn))}<small>${rot(d.forn)} ${fmtC(d.forn)}</small></div><button class="ib s" data-x="rmf" aria-label="Tirar o fornecedor" title="Tirar o fornecedor">${ic('close')}</button><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>`:`<div class="ff"><input class="f" id="f-forn" maxlength="150" placeholder="Fornecedor: nome, CNPJ ou CPF" aria-label="Fornecedor: nome, CNPJ ou CPF" autocomplete="off" value="${esc(d.fq||'')}"><button class="ib s" data-x="forn" aria-label="Consultar fornecedores" title="Consultar fornecedores">${ic('more_vert')}</button></div>`),ds=R('notes',`<textarea class="f" id="f-desc" data-f="desc" maxlength="8000" placeholder="Adicionar descrição" aria-label="Descrição">${esc(d.desc)}</textarea>`);
   const rm=R('notifications',`<select class="f" id="f-rem" data-x="rem" aria-label="Notificação">${remL(d.kind,d.allDay).map(([v,t])=>opt(String(v),t,v===(d.remind??null))).join('')}</select>`);
   /* na agenda do assistente: sem convidados, e o aviso, a cor e a agenda são escolha dele */
-  const as=d.src?[]:subs(),pr=d.para&&d.src?R('person',`Agenda de ${esc(pnome(d.para))}`):as.length?R('person',`<select class="f" id="f-para" data-x="para" aria-label="Na agenda de quem">${opt('','Na minha agenda',!d.para)}${as.map(p=>opt(p.id,'Na agenda de '+p.nome,p.id===d.para)).join('')}</select>${d.para?`<small class="dica">Entra direto, sem convite, com o seu nome. Só você altera ou exclui.</small>`:''}`):'';
-  if(d.kind==='t')return pr+tm+(d.para?'':(d.t1?rm:'')+gs+R('task_alt',`<select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>`))+ds;
+  const cb=`<button class="f" id="f-color" data-x="color" aria-label="Cor" title="Cor"><span style="${cv(hex(d.color,padrao(d)))};display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--c);vertical-align:-3px"></span></button>`,as=d.src?[]:subs(),pr=d.para&&d.src?R('person',`Agenda de ${esc(pnome(d.para))}`):as.length?R('person',`<select class="f" id="f-para" data-x="para" aria-label="Na agenda de quem">${opt('','Na minha agenda',!d.para)}${as.map(p=>opt(p.id,'Na agenda de '+p.nome,p.id===d.para)).join('')}</select>${d.para?`<small class="dica">Entra direto, sem convite, com o seu nome. Só você altera ou exclui.</small>`:''}`):'';
+  if(d.kind==='t')return pr+tm+(d.para?'':(d.t1?rm:'')+gs+R('task_alt',`<div class="fl"><select class="f" id="f-list" data-x="list" aria-label="Lista">${lists().map(l=>opt(l.id,l.name,l.id===d.list)).join('')}</select>${cb}</div>`))+ds;
   const loc=R('location_on',`<input class="f" id="f-loc" data-f="loc" list="lojas" maxlength="300" placeholder="Adicionar local" aria-label="Local" autocomplete="off" value="${esc(d.loc)}"><datalist id="lojas">${LOJAS.map(l=>`<option value="${l}">`).join('')}</datalist>`),
-  cal=R('calendar_today',`<div class="fl"><select class="f" id="f-cal" data-x="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(d).id)).join('')}</select><button class="f" id="f-color" data-x="color" aria-label="Cor do evento" title="Cor do evento"><span style="${cv(hex(d.color,calOf(d).color))};display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--c);vertical-align:-3px"></span></button></div>`);
+  cal=R('calendar_today',`<div class="fl"><select class="f" id="f-cal" data-x="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(d).id)).join('')}</select>${cb}</div>`);
   if(!full)return pr+tm+(d.para?loc:rm+gs+loc+cal)+ds;
   return`<div class="two"><div class="pn">${pr+tm+loc+(d.para?'':rm+cal)+ds}</div>${d.para?'':`<div class="pn"><h3>Convidados</h3>${gs}</div>`}</div>`;
 }
@@ -642,7 +659,7 @@ function openForm(d,rect,full){
     if(x==='kind'&&d.kind!==v){d.kind=v;if(d.allDay)d.remind=v==='e'?null:avs();if(v==='t'){d.wasT=d.t1;if(d.allDay)d.t1=null}else{d.d1??=S.date;d.t1??=d.wasT||'09:00';if(d.d2<d.d1||(!d.allDay&&abs(d.d2,d.t2)<=abs(d.d1,d.t1)))[d.d2,d.t2]=unabs(abs(d.d1,d.t1)+60)}draw();$('#f-title').focus()}
     if(x==='date')pickDate(b,d[v],n=>{if(d.src)d.dirty=1;if(v==='d1'){if(n)setStart(n,d.t1);else{d.d1=null;d.t1=null;d.rec=null}}else{d.d2=n;if(d.d2<d.d1)d.d2=d.d1}draw()},d.kind==='t');
     if(x==='rmg'){d.guests.splice(+b.dataset.n,1);d.dirty=1;draw()}
-    if(x==='color')menu(b,[{html:palette(hex(d.color,calOf(d).color))},{t:'Usar a cor da agenda',f:()=>{d.color=null;draw()}}],{color:c=>{d.color=c;if(d.src)d.dirty=1;draw()}});
+    if(x==='color')menu(b,[{html:cores(d.color,padrao(d))}],{color:c=>{d.color=c;if(d.src)d.dirty=1;draw()}});
   });
   $('#f-title').focus({preventScroll:true});
 }
@@ -826,10 +843,10 @@ const A={
   async newcal(){const o=await nameDlg('Criar agenda',{color:COLORS[DB.cals.length*3%COLORS.length][1]},1);if(o)commit([['cals',newId(),{...o,o:Date.now()}]],'Agenda criada')},
   async newlist(){const o=await nameDlg('Criar lista de tarefas',{});if(o)commit([['lists',newId(),{name:o.name,o:Date.now()}]],'Lista criada')},
 };
-function keys(){dlg(`<h3>Atalhos do teclado</h3><div class="keys">${[['C','Criar evento'],['T','Criar tarefa'],['H','Ir para hoje'],['J  K','Avançar ou voltar'],['D W M Y A X','Dia, semana, mês, ano, programação, 4 dias'],['Q','Alternar entre agenda e tarefas'],['F','Fornecedores'],['/','Pesquisar'],['E','Editar o item aberto'],['Delete','Excluir o item aberto'],['Esc','Fechar']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div><div class="ft"><button class="btn fill" data-r="">Fechar</button></div>`)}
+function keys(){dlg(`<h3>Atalhos do teclado</h3><div class="keys">${[['C','Criar evento'],['T','Criar tarefa'],['H','Ir para hoje'],['J  K','Avançar ou voltar'],['D W M Y A X','Dia, semana, mês, ano, programação, 4 dias'],['Q','Alternar entre agenda e tarefas'],['F','Fornecedores'],['/','Pesquisar'],['E','Editar o item aberto'],['Delete','Excluir o item aberto'],['Botão direito','Mudar a cor ou excluir'],['Esc','Fechar']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div><div class="ft"><button class="btn fill" data-r="">Fechar</button></div>`)}
 function calMenu(b,id){
   const tk=id==='_t',c=tk?{name:'Tarefas',color:hex(S.tcolor,'#3f51b5')}:cals().find(o=>o.id===id),its=[{t:'Mostrar somente esta',f(){S.hide={};for(const o of[...cals().map(o=>o.id),'_t','_h'])if(o!==id)S.hide[o]=1;S.phide=Object.fromEntries(team().map(p=>[p.id,1]));save();render()}},{t:'Mostrar todas',f(){S.hide={};S.phide={};save();render()}}];
-  if(tk||canW())its.push('-',{html:palette(c.color)});
+  if(tk||canW())its.push('-',{html:cores(c.color)});
   if(!tk&&canW())its.push('-',{t:'Renomear',ic:'edit',async f(){const o=await nameDlg('Renomear agenda',c);if(o)mv(id,{name:o.name})}},{t:'Excluir agenda',ic:'delete',async f(){
     const n=DB.events.filter(e=>e.cal===id).length;if(n)return snack(`“${c.name}” ainda tem ${n} ${n>1?'eventos':'evento'}. Mude a agenda deles ou exclua-os antes.`);if(cals().length<2)return snack('É preciso manter pelo menos uma agenda.');commit([['cals',id,null]],'Agenda excluída')}});
   menu(b,its,{color:v=>{if(tk){S.tcolor=v;save();render()}else mv(id,{color:v})}});
@@ -843,7 +860,7 @@ async function mudaVisual(id,v){
   if(error)return erro(error,'Não foi possível mudar o visual. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
-/* setor de cada pessoa: só separa a equipe na tela, não muda o que ela pode ver. A lista começa com estes dois e ganha os que o master criar */
+/* setor de cada pessoa: separa a equipe na tela e decide se os assistentes dela veem a agenda dela (só no Comercial). A lista começa com estes dois e ganha os que o master criar */
 const porSetor=l=>[...new Set(l.map(p=>p.setor||''))].sort((a,b)=>a.localeCompare(b)).map(s=>[s,l.filter(p=>(p.setor||'')===s)]);
 const setores=()=>{const u=PES.map(p=>p.setor).filter(Boolean),tem=new Set(u.map(nrm));return[...new Set([...['Comercial','RH'].filter(s=>!tem.has(nrm(s))),...u])].sort((a,b)=>a.localeCompare(b))};
 const campoSetor=(at='')=>`<label class="cp">Setor<select class="f" id="st-s"><option value="">Sem setor</option>${setores().map(s=>`<option${s===at?' selected':''}>${esc(s)}</option>`).join('')}<option value="+">Novo setor…</option></select></label><label class="cp" id="st-l" hidden>Nome do setor<input class="f" id="st-n" maxlength="30" autocomplete="off"></label>`;
@@ -853,7 +870,7 @@ async function mudaSetor(id,s){
   if(error)return erro(error,'Não foi possível mudar o setor. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
-const escolheSetor=p=>dlg(`<h3>Setor de ${esc(p.nome)}</h3><p>Separa a equipe por setor na sua tela. Não muda o que a pessoa pode ver.</p>${campoSetor(p.setor||'')}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{ligaSetor(d);d.get=v=>{if(!v)return null;const s=leSetor(d);if(s!==null)return s;$('.err',d).textContent='Digite o nome do setor.'}});
+const escolheSetor=p=>dlg(`<h3>Setor de ${esc(p.nome)}</h3><p>Separa a equipe por setor na sua tela. No Comercial, os assistentes de ${esc(p.nome)} veem a agenda de ${esc(p.nome)}. Nos outros setores, não.</p>${campoSetor(p.setor||'')}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{ligaSetor(d);d.get=v=>{if(!v)return null;const s=leSetor(d);if(s!==null)return s;$('.err',d).textContent='Digite o nome do setor.'}});
 const euPrimeiro=()=>[...PES].sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)||a.nome.localeCompare(b.nome)),opAcesso=at=>Object.entries(PAPEL).map(([k,t])=>`<option value="${k}"${k===at?' selected':''}>${t}</option>`).join('');
 const marcar=(ps,at=[])=>`<div class="lista">${ps.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.includes(p.id)?' checked':''}><span>${esc(p.nome)}${p.id===ME.id?' (você)':''}${p.ativo?'':' <small>(acesso bloqueado)</small>'}</span></label>`).join('')}</div>`;
 let telaPes=null;
@@ -862,9 +879,9 @@ async function mudaAcesso(id,papel,rs){
   if(error)return erro(error,'Não foi possível mudar o acesso. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
-const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Quem for marcado e ${esc(p.nome)} passam a ver a agenda um do outro. Quem for marcado também inclui atividades na agenda de ${esc(p.nome)}.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
+const escolheResp=p=>dlg(`<h3>${esc(p.nome)} é assistente de quem?</h3><p>Quem for marcado vê a agenda de ${esc(p.nome)} e inclui atividades nela. ${esc(p.nome)} só vê a agenda de quem for do Comercial.</p>${marcar(euPrimeiro().filter(o=>o.id!==p.id),resp(p.id))}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=v=>{if(!v)return null;const l=$$('.lista input:checked',d).map(i=>i.value);if(l.length)return l;$('.err',d).textContent='Marque pelo menos uma pessoa.'}});
 function pessoas(){
-  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. <b>Assistente</b> e responsável veem também a agenda um do outro, e o responsável inclui atividades na do assistente. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
+  return dlg(`<h3>Pessoas e acessos</h3><p><b>Usuário</b> vê só a própria agenda. O responsável vê a agenda do <b>assistente</b> e inclui atividades nela. O assistente só vê a do responsável no setor Comercial. <b>Master</b> vê todas e define os acessos.</p><div class="lista" id="pl"></div><div class="err" id="pl-av" role="status"></div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="nova">${ic('add')}Criar pessoa</button><button class="btn fill" data-r="">Fechar</button></div>`,d=>{
     d.className='largo';let sig='';
     const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
     const draw=f=>{
@@ -930,7 +947,7 @@ function setMenu(b,s){
 }
 async function assistentes(id){
   const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente em Configurações > Pessoas e acessos.');
-  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>Quem for marcado e ${esc(pes(id).nome)} passam a ver a agenda um do outro. ${esc(pes(id).nome)} também inclui atividades na agenda de quem for marcado. As demais agendas continuam fechadas para eles.</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
+  const v=await dlg(`<h3>Assistentes de ${esc(pes(id).nome)}</h3><p>${esc(pes(id).nome)} vê a agenda de quem for marcado e inclui atividades nela. ${abre(id)?`Como o setor é o Comercial, quem for marcado também vê a agenda de ${esc(pes(id).nome)}.`:`Quem for marcado não vê a agenda de ${esc(pes(id).nome)}: isso só vale no setor Comercial.`}</p><div class="lista">${op.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.has(p.id)?' checked':''}><span>${esc(p.nome)}${p.ativo?'':' <small>(acesso não liberado)</small>'}</span></label>`).join('')}</div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{d.get=r=>r?$$('input:checked',d).map(i=>i.value):null});
   if(!v)return;const nv=v.filter(a=>!at.has(a)),sai=[...at].filter(a=>!v.includes(a));if(!nv.length&&!sai.length)return;
   let e=null;if(nv.length)e=(await sb.from('vinculos').insert(nv.map(a=>({assistente:a,responsavel:id})))).error;
   for(const a of sai)if(!e)e=(await sb.from('vinculos').delete().eq('responsavel',id).eq('assistente',a)).error;
@@ -966,6 +983,10 @@ document.addEventListener('click',e=>{
   if(!q('#main')||!canW()||q('button'))return;
   if(b=q('.col')){const m=clamp(Math.floor((e.clientY-rc(b).top)/rc(b).height*48)*30,0,1410),[d2,t2]=unabs(abs(b.dataset.col)+m+60);openForm(blank({d1:b.dataset.col,t1:hhmm(m),d2,t2}),{left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY})}
   else if(b=q('[data-day]'))openForm(blank({d1:b.dataset.day,d2:b.dataset.day,allDay:true,remind:null}),rc(b));
+});
+document.addEventListener('contextmenu',e=>{
+  const b=e.target.closest('[data-k],.tk1'),k=b&&(b.dataset.k||$('[data-k]',b).dataset.k),x=k&&canW()&&!ED&&!drag&&!$('dialog[open]')&&!b.closest('.dt')&&byKey(k);
+  if(x&&itemMenu(x,{left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY}))e.preventDefault();
 });
 document.addEventListener('change',e=>{const t=e.target.dataset;if(e.target.id==='fp-d'){S.fd=e.target.value;save();$('#fp-l').scrollTop=0;drawForn()}if(t.cal){e.target.checked?delete S.hide[t.cal]:S.hide[t.cal]=1;save();render()}if(t.pes){e.target.checked?delete S.phide[t.pes]:S.phide[t.pes]=1;save();render()}if(t.list&&e.target.type==='checkbox'){e.target.checked?delete S.lhide[t.list]:S.lhide[t.list]=1;save();render()}});
 document.addEventListener('toggle',e=>{const l=e.target.dataset?.dl;if(l)e.target.open?openD.add(l):openD.delete(l)},true);
@@ -1095,7 +1116,7 @@ async function abrir(uid){
   const le=()=>loadAll().catch(e=>bar(erro(e,'Sem conexão com a agenda. O que está na tela pode estar desatualizado.'))),leF=()=>{loadForn().catch(()=>{});loadConv().catch(()=>{})};
   leF();await le();setTimeout(()=>{convida();remind()},1500);
   /* ao vivo; a cada reconexão lê tudo de novo para não perder nada que mudou no intervalo */
-  sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'itens'},p=>p.eventType==='DELETE'?tira(p.old.id):aplica(p.new)).on('postgres_changes',{event:'*',schema:'public',table:'perfis'},()=>loadPes(ME.id).then(refresh,()=>{})).on('postgres_changes',{event:'*',schema:'public',table:'vinculos'},()=>loadPes(ME.id).then(le,()=>{})).on('postgres_changes',{event:'*',schema:'public',table:'fornecedores'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'contatos'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'convites'},convMudou).subscribe(s=>{if(s==='SUBSCRIBED'){le();leF()}});
+  sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'itens'},p=>p.eventType==='DELETE'?tira(p.old.id):aplica(p.new)).on('postgres_changes',{event:'*',schema:'public',table:'perfis'},()=>{const v=()=>PES.filter(p=>liga(p.id)).map(p=>p.id).join(),a=v();loadPes(ME.id).then(()=>v()===a?refresh():le(),()=>{})}).on('postgres_changes',{event:'*',schema:'public',table:'vinculos'},()=>loadPes(ME.id).then(le,()=>{})).on('postgres_changes',{event:'*',schema:'public',table:'fornecedores'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'contatos'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'convites'},convMudou).subscribe(s=>{if(s==='SUBSCRIBED'){le();leF()}});
   addEventListener('online',()=>{le();leF()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lido>60000){le();leF()}});
 }
 $('#entrar').addEventListener('submit',async e=>{
