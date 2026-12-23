@@ -255,7 +255,7 @@ function side(){  const row=(at,id,name,c,on,more)=>`<div class="cal"><label sty
   const opc=(at,id,name)=>`<button class="ib s" data-${at}="${esc(id)}" aria-label="Opções de ${esc(name)}">${ic('more_vert')}</button>`,tc=hex(S.tcolor,'#3f51b5');
   const criar=`<button class="criar" id="criar" data-a="new" aria-haspopup="menu">${ic('add')}Criar${ic('arrow_drop_down')}</button>`;
   const gr=master()?[['Equipe',team()]]:[['Sou assistente de',team().filter(p=>resp().includes(p.id))],['Meus assistentes',team().filter(p=>!resp().includes(p.id))]].filter(g=>g[1].length);
-  const equipe=gr.map(([nome,l],n)=>`<div class="sh"><span>${nome}</span>${!n&&team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${l.map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`).join('');
+  const equipe=gr.map(([nome,l],n)=>`<div class="sh"><span>${nome}</span>${!n&&team().length>1?`<button class="ib s" data-a="toda" aria-label="Mostrar ou ocultar toda a equipe" title="Mostrar ou ocultar toda a equipe">${ic('group')}</button>`:''}${master()?`<button class="ib s" data-a="pessoas" aria-label="Pessoas e acessos" title="Pessoas e acessos">${ic('add')}</button>`:''}</div>${(master()?porSetor(l):[['',l]]).map(([s,g])=>(s?`<div class="sh st"><span>${esc(s)}</span>${opc('st',s,'setor '+s)}</div>`:'')+g.map(p=>row('pes',p.id,p.nome,pcor(p.id),!S.phide[p.id],(p.ativo||!master()?'':`<button class="lib" data-lib="${esc(p.id)}">Liberar</button>`)+opc('pm',p.id,p.nome))).join('')).join('')||'<p class="dica">Crie as pessoas no botão + acima.</p>'}`).join('');
   if(S.mode==='tasks')return criar+`<div class="sh"><span>Minhas listas</span><button class="ib s" data-a="newlist" aria-label="Criar lista" title="Criar lista">${ic('add')}</button></div>${lists().map(l=>row('list',l.id,l.name,tc,!S.lhide[l.id])).join('')}${equipe}`;
   return criar+mini(miniM,S.date)+`<div class="sh"><span>Minhas agendas</span><button class="ib s" data-a="newcal" aria-label="Criar agenda" title="Criar agenda">${ic('add')}</button></div>${cals().map(c=>row('cal',c.id,c.name,c.color,!S.hide[c.id],opc('cm',c.id,c.name))).join('')}${row('cal','_t','Tarefas',tc,!S.hide._t,opc('cm','_t','Tarefas'))}${equipe}<div class="sh"><span>Outras agendas</span></div>${row('cal','_h','Feriados e datas do varejo','#0b8043',!S.hide._h)}`;
 }
@@ -352,7 +352,7 @@ async function loadAll(){
   for(const c in DB)DB[c]=[...nx[c],...DB[c].filter(o=>novo(o.id))];ord();lido=Date.now();bar('');refresh();
 }
 async function loadPes(uid){
-  const[{data,error},v]=await Promise.all([sb.from('perfis').select('id,nome,papel,ativo,cor,visual').order('nome'),sb.from('vinculos').select('assistente,responsavel')]);if(error||v.error)throw error||v.error;
+  const[{data,error},v]=await Promise.all([sb.from('perfis').select('id,nome,papel,ativo,cor,visual,setor').order('nome'),sb.from('vinculos').select('assistente,responsavel')]);if(error||v.error)throw error||v.error;
   const eu=data.find(p=>p.id===uid);if(ME.id&&(!eu?.ativo||eu.papel!==ME.papel))return location.reload();
   PES=data;VIN=v.data;if(eu?.ativo)ME=eu;return eu;
 }
@@ -830,6 +830,17 @@ async function mudaVisual(id,v){
   if(error)return erro(error,'Não foi possível mudar o visual. Confira a conexão e tente de novo.');
   await loadPes(ME.id).catch(()=>{});refresh();return'';
 }
+/* setor de cada pessoa: só separa a equipe na tela, não muda o que ela pode ver. A lista começa com estes dois e ganha os que o master criar */
+const porSetor=l=>[...new Set(l.map(p=>p.setor||''))].sort((a,b)=>a.localeCompare(b)).map(s=>[s,l.filter(p=>(p.setor||'')===s)]);
+const setores=()=>{const u=PES.map(p=>p.setor).filter(Boolean),tem=new Set(u.map(nrm));return[...new Set([...['Comercial','RH'].filter(s=>!tem.has(nrm(s))),...u])].sort((a,b)=>a.localeCompare(b))};
+const campoSetor=(at='')=>`<label class="cp">Setor<select class="f" id="st-s"><option value="">Sem setor</option>${setores().map(s=>`<option${s===at?' selected':''}>${esc(s)}</option>`).join('')}<option value="+">Novo setor…</option></select></label><label class="cp" id="st-l" hidden>Nome do setor<input class="f" id="st-n" maxlength="30" autocomplete="off"></label>`;
+const ligaSetor=d=>{$('#st-s',d).onchange=e=>{const n=e.target.value==='+';$('#st-l',d).hidden=!n;if(n)$('#st-n',d).focus()}},leSetor=d=>{const v=$('#st-s',d).value,n=$('#st-n',d).value.replace(/\s+/g,' ').trim();return v==='+'?setores().find(s=>nrm(s)===nrm(n))||n||null:v};
+async function mudaSetor(id,s){
+  const{error}=await sb.rpc('definir_setor',{pessoa:id,novo_setor:s});
+  if(error)return erro(error,'Não foi possível mudar o setor. Confira a conexão e tente de novo.');
+  await loadPes(ME.id).catch(()=>{});refresh();return'';
+}
+const escolheSetor=p=>dlg(`<h3>Setor de ${esc(p.nome)}</h3><p>Separa a equipe por setor na sua tela. Não muda o que a pessoa pode ver.</p>${campoSetor(p.setor||'')}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Salvar</button></div>`,d=>{ligaSetor(d);d.get=v=>{if(!v)return null;const s=leSetor(d);if(s!==null)return s;$('.err',d).textContent='Digite o nome do setor.'}});
 const euPrimeiro=()=>[...PES].sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)||a.nome.localeCompare(b.nome)),opAcesso=at=>Object.entries(PAPEL).map(([k,t])=>`<option value="${k}"${k===at?' selected':''}>${t}</option>`).join('');
 const marcar=(ps,at=[])=>`<div class="lista">${ps.map(p=>`<label class="rd"><input type="checkbox" value="${esc(p.id)}"${at.includes(p.id)?' checked':''}><span>${esc(p.nome)}${p.id===ME.id?' (você)':''}${p.ativo?'':' <small>(acesso bloqueado)</small>'}</span></label>`).join('')}</div>`;
 let telaPes=null;
@@ -845,7 +856,7 @@ function pessoas(){
     const av=(t,ok)=>{const e=$('#pl-av',d);e.textContent=t||'';e.classList.toggle('ok',!!ok)};
     const draw=f=>{
       const k=JSON.stringify([PES,VIN]);if(f!==true&&k===sig)return;sig=k;const at=document.activeElement?.id;
-      $('#pl',d).innerHTML=euPrimeiro().map(p=>{const eu=p.id===ME.id,r=papelDe(p),i=esc(p.id);return`<div class="pl"><span class="av" style="${cv(hex(p.cor,'#00a9e0'))}">${esc(p.nome.charAt(0))}</span><div><b>${esc(p.nome)}${eu?' (você)':''}</b>${r==='assistente'?`<small>de ${esc(nomes(resp(p.id)))} · <button class="lk" data-x="resp" data-p="${i}" aria-label="Trocar responsável de ${esc(p.nome)}">trocar</button></small>`:''}${p.ativo?'':'<small>Acesso bloqueado</small>'}<small>Visual ${VIS[p.visual]||VIS.padrao} · <button class="lk" data-x="vis" data-p="${i}" aria-label="Mudar o visual de ${esc(p.nome)} para ${VIS[p.visual==='outlook'?'padrao':'outlook']}">mudar para ${VIS[p.visual==='outlook'?'padrao':'outlook']}</button></small></div>${p.ativo?'':`<button class="lib" data-x="lib" data-p="${i}">Liberar</button>`}${eu?'<span class="fixo">Master</span>':`<select class="f" id="ac-${i}" data-p="${i}" aria-label="Acesso de ${esc(p.nome)}">${opAcesso(r)}</select>`}</div>`}).join('');
+      $('#pl',d).innerHTML=euPrimeiro().map(p=>{const eu=p.id===ME.id,r=papelDe(p),i=esc(p.id);return`<div class="pl"><span class="av" style="${cv(hex(p.cor,'#00a9e0'))}">${esc(p.nome.charAt(0))}</span><div><b>${esc(p.nome)}${eu?' (você)':''}</b>${r==='assistente'?`<small>de ${esc(nomes(resp(p.id)))} · <button class="lk" data-x="resp" data-p="${i}" aria-label="Trocar responsável de ${esc(p.nome)}">trocar</button></small>`:''}${p.ativo?'':'<small>Acesso bloqueado</small>'}<small>${p.setor?'Setor '+esc(p.setor):'Sem setor'} · <button class="lk" data-x="set" data-p="${i}" aria-label="${p.setor?'Trocar':'Escolher'} o setor de ${esc(p.nome)}">${p.setor?'trocar':'escolher'}</button></small><small>Visual ${VIS[p.visual]||VIS.padrao} · <button class="lk" data-x="vis" data-p="${i}" aria-label="Mudar o visual de ${esc(p.nome)} para ${VIS[p.visual==='outlook'?'padrao':'outlook']}">mudar para ${VIS[p.visual==='outlook'?'padrao':'outlook']}</button></small></div>${p.ativo?'':`<button class="lib" data-x="lib" data-p="${i}">Liberar</button>`}${eu?'<span class="fixo">Master</span>':`<select class="f" id="ac-${i}" data-p="${i}" aria-label="Acesso de ${esc(p.nome)}">${opAcesso(r)}</select>`}</div>`}).join('');
       if(/^ac-/.test(at||''))document.getElementById(at)?.focus();
     };
     const muda=async(p,v,rs)=>{av('');$$('select,button',$('#pl',d)).forEach(o=>o.disabled=true);const m=await mudaAcesso(p.id,v,rs);draw(true);av(m||(v==='assistente'?`${p.nome} agora é assistente de ${nomes(rs)}.`:`${p.nome} agora é ${PAPEL[v].toLowerCase()}.`),!m)};
@@ -860,6 +871,7 @@ function pessoas(){
       if(b.dataset.x==='nova'){av('');const r=await novaPessoa();draw(true);if(r)av(r.t,r.ok)}
       if(b.dataset.x==='resp'&&p){const rs=await escolheResp(p);if(rs)muda(p,'assistente',rs)}
       if(b.dataset.x==='vis'&&p){const v=p.visual==='outlook'?'padrao':'outlook';av('');b.disabled=true;const m=await mudaVisual(p.id,v);draw(true);av(m||`${p.nome} agora usa o visual ${VIS[v]}.`,!m)}
+      if(b.dataset.x==='set'&&p){const s=await escolheSetor(p);if(s===null||s===(p.setor||''))return;av('');b.disabled=true;const m=await mudaSetor(p.id,s),n=pes(p.id)?.setor;draw(true);av(m||(n?`${p.nome} agora é do setor ${n}.`:`${p.nome} ficou sem setor.`),!m)}
       if(b.dataset.x==='lib'&&p){b.disabled=true;const m=await grava(p.id,{ativo:true});draw(true);av(m||`Acesso de ${p.nome} liberado.`,!m)}
     });
     telaPes=draw;d.addEventListener('close',()=>{telaPes=null});draw(true);
@@ -867,20 +879,20 @@ function pessoas(){
 }
 async function novaPessoa(){
   let fim=null;
-  await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div><label class="cp">Visual<select class="f" id="np-v"><option value="padrao">Padrão</option><option value="outlook">Estilo Outlook</option></select></label><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
+  await dlg(`<h3>Criar pessoa</h3><label class="cp">Nome<input class="f" id="np-n" maxlength="60" autocomplete="off"></label><label class="cp">Usuário<input class="f" id="np-u" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(CFG.dominio?`ana ou ana@${CFG.dominio}`:'nome@empresa.com.br')}"></label><label class="cp">Senha (pelo menos 8 caracteres)<input class="f" id="np-s" type="password" autocomplete="new-password"></label><label class="cp">Repita a senha<input class="f" id="np-s2" type="password" autocomplete="new-password"></label><label class="cp">Acesso<select class="f" id="np-a">${opAcesso('usuario')}</select></label><div id="np-r" hidden><p>Assistente de quem?</p>${marcar(euPrimeiro())}</div>${campoSetor()}<label class="cp">Visual<select class="f" id="np-v"><option value="padrao">Padrão</option><option value="outlook">Estilo Outlook</option></select></label><div class="err" id="np-e" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-x="criar">Criar</button></div>`,d=>{
     const v=s=>$(s,d).value,er=t=>{$('#np-e',d).textContent=t};
     /* o Supabase recusa acento no e-mail: tira na hora, para o master ver como o usuário fica */
     $('#np-u',d).onchange=e=>{e.target.value=nrm(e.target.value).trim()};
-    $('#np-a',d).onchange=()=>{$('#np-r',d).hidden=v('#np-a')!=='assistente'};
+    ligaSetor(d);$('#np-a',d).onchange=()=>{$('#np-r',d).hidden=v('#np-a')!=='assistente'};
     $('[data-x=criar]',d).onclick=async e=>{
-      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),vi=v('#np-v'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[];let u=nrm(v('#np-u')).trim();
-      const m=!n?'Digite o nome.':!u?'Digite o usuário.':/[^a-z0-9._+@-]/.test(u)?'No usuário, use só letras, números, ponto ou traço, sem espaço.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':'';
+      const b=e.currentTarget,n=v('#np-n').trim(),s=v('#np-s'),a=v('#np-a'),vi=v('#np-v'),rs=a==='assistente'?$$('#np-r input:checked',d).map(i=>i.value):[],st=leSetor(d);let u=nrm(v('#np-u')).trim();
+      const m=!n?'Digite o nome.':!u?'Digite o usuário.':/[^a-z0-9._+@-]/.test(u)?'No usuário, use só letras, números, ponto ou traço, sem espaço.':!u.includes('@')&&!CFG.dominio?'Digite o e-mail completo.':s.length<8?'Use uma senha de pelo menos 8 caracteres.':s!==v('#np-s2')?'As duas senhas estão diferentes.':a==='assistente'&&!rs.length?'Marque de quem a pessoa é assistente.':st===null?'Digite o nome do setor.':'';
       er(m);if(m)return;if(!u.includes('@'))u+='@'+CFG.dominio;
       b.disabled=true;b.textContent='Criando…';
       const{data,error}=await sb.functions.invoke('criar-pessoa',{body:{email:u,senha:s}});
       if(error||!data?.id){let t='';try{t=(await error.context.json()).erro}catch{}er(t||'Não foi possível criar a conta. Confira a conexão e tente de novo.');b.disabled=false;b.textContent='Criar';return}
-      const m1=await grava(data.id,{nome:n,ativo:true}),m2=a==='usuario'?'':await mudaAcesso(data.id,a,rs),m3=vi==='padrao'?'':await mudaVisual(data.id,vi),fimU=CFG.dominio&&u.endsWith('@'+CFG.dominio)?u.slice(0,-CFG.dominio.length-1):u;
-      fim=m1||m2||m3?{t:`A conta de ${n} foi criada, mas faltou ajustar o acesso ou o visual. Confira na lista.`}:{t:`${n} já pode entrar com o usuário “${fimU}” e a senha que você digitou.`,ok:1};d.close();
+      const m1=await grava(data.id,{nome:n,ativo:true}),m2=a==='usuario'?'':await mudaAcesso(data.id,a,rs),m3=vi==='padrao'?'':await mudaVisual(data.id,vi),m4=st?await mudaSetor(data.id,st):'',fimU=CFG.dominio&&u.endsWith('@'+CFG.dominio)?u.slice(0,-CFG.dominio.length-1):u;
+      fim=m1||m2||m3||m4?{t:`A conta de ${n} foi criada, mas faltou ajustar o acesso, o setor ou o visual. Confira na lista.`}:{t:`${n} já pode entrar com o usuário “${fimU}” e a senha que você digitou.`,ok:1};d.close();
     };
   });
   return fim;
@@ -897,6 +909,10 @@ function pesMenu(b,id){
   if(master())its.push('-',{t:'Assistentes'+(assi(id).length?` (${assi(id).length})`:''),ic:'group',f:()=>assistentes(id)},{t:'Comprador no Sysmo',ic:'storefront',f:()=>comprador(id)});
   if(master()&&p.papel!=='master')its.push('-',{html:palette(p.cor)},'-',{t:'Mudar nome',ic:'edit',async f(){const o=await nameDlg('Mudar nome',{name:p.nome});if(o)perfil(id,{nome:o.name},'Nome alterado')}},{t:'Definir nova senha',ic:'lock',f:()=>novaSenha(p)},p.ativo?{t:'Bloquear acesso',ic:'block',async f(){if(await dlg(`<h3>Bloquear ${esc(p.nome)}?</h3><p>A pessoa deixa de ver a agenda na hora. Os compromissos dela continuam guardados e visíveis para você.</p><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Bloquear</button></div>`))perfil(id,{ativo:false},'Acesso bloqueado')}}:{t:'Liberar acesso',ic:'check',f:()=>perfil(id,{ativo:true},'Acesso liberado')});
   menu(b,its,{color:c=>perfil(id,{cor:c},'Cor alterada')});
+}
+function setMenu(b,s){
+  const l=team().filter(p=>p.setor===s),oc=l.every(p=>S.phide[p.id]);
+  menu(b,[{t:'Ver somente este setor',f(){S.phide=Object.fromEntries(team().filter(p=>p.setor!==s).map(p=>[p.id,1]));for(const o of[...cals().map(o=>o.id),'_t'])S.hide[o]=1;for(const k of lists())S.lhide[k.id]=1;save();render()}},{t:oc?'Mostrar este setor':'Ocultar este setor',f(){for(const p of l)oc?delete S.phide[p.id]:S.phide[p.id]=1;save();render()}},{t:'Ver todas',f(){S.phide={};S.hide={};S.lhide={};save();render()}}]);
 }
 async function assistentes(id){
   const at=new Set(assi(id)),op=PES.filter(p=>p.id!==id&&(p.papel!=='master'||at.has(p.id)));if(!op.length)return snack('Crie primeiro a conta do assistente em Configurações > Pessoas e acessos.');
@@ -927,7 +943,7 @@ document.addEventListener('click',e=>{
   if((b=q('[data-k]'))&&!q('.dt'))return openDetail(b.dataset.k,rc(b));
   if(b=q('[data-late]'))return dayPop(null,rc(b),true);if(b=q('[data-more]'))return dayPop(b.dataset.more,rc(b));
   if(b=q('[data-go]'))return qx(),go(b.dataset.go,'d');
-  if(b=q('[data-pm]'))return pesMenu(b,b.dataset.pm);if(q('.fp')){if(b=q('[data-fv]')){S.fv=b.dataset.fv;save();$('#fp-l').scrollTop=0;return drawForn()}if(b=q('[data-ff]'))return ficha(b.dataset.ff);if(b=q('[data-fc]'))return cadContato(b.dataset.fc);if(b=q('[data-fm]'))return fornMenu(b,b.dataset.fm);return}if(b=q('[data-lib]'))return perfil(b.dataset.lib,{ativo:true},'Acesso liberado');
+  if(b=q('[data-pm]'))return pesMenu(b,b.dataset.pm);if(b=q('[data-st]'))return setMenu(b,b.dataset.st);if(q('.fp')){if(b=q('[data-fv]')){S.fv=b.dataset.fv;save();$('#fp-l').scrollTop=0;return drawForn()}if(b=q('[data-ff]'))return ficha(b.dataset.ff);if(b=q('[data-fc]'))return cadContato(b.dataset.fc);if(b=q('[data-fm]'))return fornMenu(b,b.dataset.fm);return}if(b=q('[data-lib]'))return perfil(b.dataset.lib,{ativo:true},'Acesso liberado');
   if(b=q('[data-cm]'))return calMenu(b,b.dataset.cm);if(b=q('[data-lm]'))return listMenu(b,b.dataset.lm);
   if(b=q('[data-addt]'))return openForm(blank({kind:'t',d1:null,t1:null,list:b.dataset.addt}),rc(b));
   if(q('#side')){if(b=q('[data-mm]')){miniM=b.dataset.mm;render()}else if(b=q('[data-d]'))go(b.dataset.d,S.view==='y'?'d':undefined);return}
