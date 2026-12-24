@@ -38,7 +38,7 @@ const TP={entrevista:['Entrevista','Entrevistas','person_search'],ferias:['Féri
 const RES={aberto:'Marcada',compareceu:'Compareceu',faltou:'Faltou',aprovado:'Aprovado',reprovado:'Reprovado'},EXP={aberto:'Em andamento',efetivado:'Efetivado',encerrado:'Encerrado'};
 const QP={aviso:'Aviso',pagamento:'Pagamento',exame:'Exame',parte1:'1ª parte',parte2:'Término'};
 const COLS='id,tipo,nome,loja,inicio,hora,dias,dias2,vaga,fone,quem,exame,estado,feitos,pelo_link,foto,criado_em';
-let L=[],AF=null,CF=null,TIPOS=[],gere=false,aberto=false,passo='',fator=null,novo=null,msg='',vista='prazos',busca='',loja='',ult=Date.now(),vez=0;
+let L=[],SG=false,AF=null,CF=null,TIPOS=[],gere=false,aberto=false,passo='',fator=null,novo=null,msg='',vista='prazos',busca='',loja='',ult=Date.now(),vez=0;
 const br=s=>`${s.slice(8)}/${s.slice(5,7)}${s.slice(0,4)===today().slice(0,4)?'':'/'+s.slice(0,4)}`,brA=s=>`${s.slice(8)}/${s.slice(5,7)}/${s.slice(0,4)}`,pl=(n,a,b)=>`${n} ${n===1?a:b}`,dd=n=>pl(n,'dia','dias'),reg=id=>L.find(r=>r.id===id);
 const volta=r=>add(r.inicio,r.dias);
 
@@ -83,7 +83,7 @@ async function carrega(){
   const{data,error}=await sb().rpc('rh_abrir').then(r=>r,e=>({error:e}));if(n!==vez)return;
   if(error||!data){if(/c[oó]digo do celular/.test(error?.message||'')&&h.info()){h.info().codigo=false;return chega()}passo='falha';msg=erro(error,'Não foi possível abrir a área do RH. Confira a internet e tente de novo.');return draw()}
   try{await le(n)}catch(e){if(n!==vez)return;passo='falha';msg=erro(e,'Não foi possível ler os registros. Confira a internet e tente de novo.');return draw()}
-  if(n!==vez)return;CF=data.config;TIPOS=data.tipos;AF=data.afastados;gere=data.gere;aberto=true;passo='';ult=Date.now();if(vista!=='prazos'&&!TIPOS.includes(vista)&&vista!=='atestado')vista='prazos';draw();
+  if(n!==vez)return;CF=data.config;TIPOS=data.tipos;AF=data.afastados;SG=!!data.sem_gestor;gere=data.gere;aberto=true;passo='';ult=Date.now();if(vista!=='prazos'&&!TIPOS.includes(vista)&&vista!=='atestado')vista='prazos';draw();
   if(data.soltas?.length)sb().storage.from('atestados').remove(data.soltas).catch(()=>{});
 }
 async function le(n=vez){const l=await h.tudo('rh_registros',COLS,'id');if(n===vez)L=l}
@@ -127,7 +127,8 @@ function vPrazos(){
   return sec('Para conferir',g(x=>x.c))+sec('Atrasados',g(x=>n(x)&&x.d<T),' at')+sec('Hoje',g(x=>n(x)&&x.d===T))+sec('Próximos 7 dias',g(x=>n(x)&&x.d>T&&x.d<=add(T,7)))+sec('Até 60 dias',g(x=>n(x)&&x.d>add(T,7)))||'';
 }
 /* o master sem acesso aos atestados vê só loja e dias */
-const vAfast=()=>{const l=AF.filter(r=>!loja||r.loja===loja),T=today(),f=r=>`<div class="rl s">${dia(r.inicio,'início')}<div class="rt"><b>${esc(r.loja)}</b><small>${dd(r.dias)}, volta em ${br(volta(r))}</small></div></div>`;return`<p class="rn">Atestado é dado de saúde. O nome e a foto aparecem só para o RH liberado; aqui ficam a loja e os dias.</p>`+sec('Afastados agora',l.filter(r=>volta(r)>T).map(f))+sec('Últimos 6 meses',l.filter(r=>volta(r)<=T).map(f))};
+const vAfast=()=>{const l=AF.filter(r=>!loja||r.loja===loja),T=today(),f=r=>`<div class="rl s">${dia(r.inicio,'início')}<div class="rt"><b>${esc(r.loja)}</b><small>${dd(r.dias)}, volta em ${br(volta(r))}</small></div></div>`;const doRH=/^rh$/i.test((h.eu().setor||'').trim()),n=l.filter(r=>!r.conferir);
+  return`<p class="rn">Atestado é dado de saúde. O nome e a foto aparecem só para o RH liberado; aqui ficam a loja e os dias.</p>${doRH?'<p class="rn"><b>O seu acesso aos atestados ainda não foi liberado.</b> Peça a outro master para abrir a engrenagem desta aba, <b>Quem entra no RH</b>, e escolher <b>Gestor</b> no seu nome.</p>':SG?'<p class="rn"><b>O RH ainda não tem gestor.</b> Abra a engrenagem desta aba, <b>Quem entra no RH</b>, e escolha <b>Gestor</b> para quem confere os atestados.</p>':''}`+sec('Esperando o RH conferir',l.filter(r=>r.conferir).map(f))+sec('Afastados agora',n.filter(r=>volta(r)>T).map(f))+sec('Últimos 6 meses',n.filter(r=>volta(r)<=T).map(f))};
 function lista(){
   if(vista==='prazos')return vPrazos()||`<p class="fv">${busca||loja?'Nada encontrado com este filtro.':L.length?'Nenhum prazo nos próximos 60 dias.':'Nenhum registro ainda. Clique em Novo registro para começar.'}</p>`;
   if(vista==='atestado'&&!TIPOS.includes('atestado'))return AF?vAfast():'';
@@ -141,7 +142,7 @@ function draw(){
   if(!aberto){const k=passo+msg;if(R.dataset.k!==k){R.dataset.k=k;R.innerHTML=porta();$('#rh-c')?.focus()}return}
   if(!$('.rht',R)){R.dataset.k='';R.innerHTML=`<div class="rht"><div class="fpc" id="rh-v" role="group" aria-label="O que mostrar"></div><input class="f" id="rh-q" type="search" autocomplete="off" placeholder="Procurar pelo nome" aria-label="Procurar pelo nome"><select class="f" id="rh-l" aria-label="Filtrar pela loja">${opt('','Todas as lojas',!loja)}${LOJAS.map(l=>opt(l,l,l===loja)).join('')}</select><button class="btn fill" data-rh="novo" aria-haspopup="menu">${ic('add')}Novo registro</button>${gere||TIPOS.includes('atestado')?`<button class="ib" data-rh="ajustes" aria-label="Opções do RH" title="Opções do RH" aria-haspopup="menu">${ic('settings')}</button>`:''}</div><div class="rhl"></div>`}
   const n=t=>L.filter(r=>r.tipo===t&&ativo(r)).length,vs=Object.keys(TP).filter(t=>TIPOS.includes(t)||t==='atestado'&&AF);
-  $('#rh-v').innerHTML=[['prazos','Prazos',L.reduce((s,r)=>s+pend(r).filter(p=>add(p.dia,-p.antes)<=today()).length,0)],...vs.map(t=>[t,TP[t][1],TIPOS.includes(t)?n(t):AF.filter(r=>volta(r)>today()).length])].map(([k,t,m])=>`<button data-rh="ver" data-v="${k}" aria-pressed="${vista===k}">${t} <small>${m}</small></button>`).join('');
+  $('#rh-v').innerHTML=[['prazos','Prazos',L.reduce((s,r)=>s+pend(r).filter(p=>add(p.dia,-p.antes)<=today()).length,0)],...vs.map(t=>[t,TP[t][1],TIPOS.includes(t)?n(t):AF.filter(r=>r.conferir||volta(r)>today()).length])].map(([k,t,m])=>`<button data-rh="ver" data-v="${k}" aria-pressed="${vista===k}">${t} <small>${m}</small></button>`).join('');
   const V=$('.rhl',R),y=V.scrollTop;V.innerHTML=lista();V.scrollTop=y;
 }
 
