@@ -885,10 +885,10 @@ function regras(c){
 }
 /* a conversa é do compromisso naquela data. "ped" aponta para a conversa que a data já tinha antes de virar item separado */
 const chP=(it,d)=>it.ped&&(!it.rec||d===it.d1)?it.ped:it.id+'|'+dk(it,d),temP=it=>PEDE==='tudo'&&!!it.forn&&!it.org,conP=x=>{const k=chP(x.it,x.d),o=x.it._d||ME.id;return PLOG.filter(l=>l.item+'|'+l.dia===k&&l.dono===o&&l.fornecedor===x.it.forn)};
-function estP(l){let s='nada',u=null,pr=null;for(const r of l)if(r.tipo!=='msg'){s=r.tipo==='voltar'?'pronto':r.tipo;u=r;if(r.tipo==='pronto')pr=r}return{s,u,pr,dep:l.some(r=>r.tipo==='msg'&&r.autor&&r.id>(u?.id||0))}}
+function estP(l){let s='nada',u=null,pr=null;for(const r of l)if(r.tipo!=='msg'){s=r.tipo==='voltar'?'pronto':r.tipo;u=r;if(r.tipo==='pronto')pr=r}const f=l.at(-1);return{s,u,pr,dep:l.some(r=>r.tipo==='msg'&&r.autor&&r.id>(u?.id||0)),resp:!!f&&!f.autor&&f.tipo==='msg'}}
 const quemP=r=>!r.autor?'Claude':r.autor===ME.id?'Você':pnome(r.autor)||'Outra pessoa',valP=r=>[r?.dados?.itens?pl(r.dados.itens,'item','itens'):'',r?.dados?.valor?rs(r.dados.valor):''].filter(Boolean).join(' · ');
 /* título, explicação e tom da situação do pedido */
-function sitP(e){const q=e.u&&quemP(e.u),h=e.u&&hora(e.u.criado_em);return{
+function sitP(e){if(e.resp&&(e.s==='pedir'||e.s==='pronto'&&e.dep))return['O Claude respondeu','Leia a mensagem abaixo.','at'];const q=e.u&&quemP(e.u),h=e.u&&hora(e.u.criado_em);return{
   nada:['Pedido ainda não solicitado','','' ],
   pedir:['Pedido solicitado',`${q} pediu em ${h}. O Claude monta e avisa aqui.`,'an'],
   pronto:e.dep?['Correção enviada','O Claude vai ler a mensagem e refazer o pedido.','an']:['Pedido pronto para conferir',valP(e.pr),'at'],
@@ -933,7 +933,7 @@ function pedido(k){
       const b=e.target.closest('[data-x]');if(!b)return;const a=b.dataset.x,l=conP(x),s=estP(l),op=opR(x.it.forn,x.d);
       if(a==='msg')return envia();if(a==='regras')return regras(x.it.forn);if(a==='xls')return planilha(s.pr);
       if(a==='pedir')return anota('pedir',{dados:{regras:op.o[rq??op.i][1]}});
-      if(a==='ok'&&!await certeza('Dar OK neste pedido?',`${esc(fnome(x.it.forn))}${valP(s.pr)?': '+esc(valP(s.pr)):''}. Depois do OK, o Claude digita este pedido no Sysmo.${s.dep?' <b>A última mensagem ainda não foi respondida: o pedido vai como está.</b>':''}`,'Dar OK'))return;
+      if(a==='ok'&&!await certeza('Dar OK neste pedido?',`${esc(fnome(x.it.forn))}${valP(s.pr)?': '+esc(valP(s.pr)):''}. Depois do OK, o pedido fica liberado para digitar no Sysmo.${s.dep?' <b>A última mensagem ainda não foi respondida: o pedido vai como está.</b>':''}`,'Dar OK'))return;
       if(a==='nao'&&s.s!=='nada'&&!await certeza('Não fazer este pedido?','Ele não será digitado no Sysmo. Dá para pedir de novo depois.','Não fazer'))return;
       anota(a);
     });
