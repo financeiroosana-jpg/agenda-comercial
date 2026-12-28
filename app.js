@@ -943,7 +943,7 @@ function pedido(k){
       if(a==='nao'&&s.s!=='nada'&&!await certeza('Não fazer este pedido?','Ele não será digitado no Sysmo. Dá para pedir de novo depois.','Não fazer'))return;
       anota(a);
     });
-    TELAS.add(draw);d.addEventListener('close',()=>TELAS.delete(draw));draw();
+    TELAS.add(draw);d.addEventListener('close',()=>TELAS.delete(draw));draw();requestAnimationFrame(()=>{L.scrollTop=L.scrollHeight}); /* só rola depois que a janela aparece */
   });
 }
 /* da conversa para o compromisso na agenda */
