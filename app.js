@@ -60,7 +60,7 @@ const corT=()=>hex(S.tcolor,'#3f51b5');
 const lists=()=>{const l=DB.lists.filter(own);return l.length?l:[{id:'l-'+ME.id,name:'Minhas tarefas'}]};
 const calOf=e=>own(e)?cals().find(c=>c.id===e.cal)||cals()[0]:DB.cals.find(c=>c.id===e.cal&&c._d===e._d)||{id:'',name:'Agenda',color:'#616161'};
 const listOf=t=>own(t)?lists().find(l=>l.id===t.list)||lists()[0]:DB.lists.find(l=>l.id===t.list&&l._d===t._d)||{id:'',name:'Tarefas'};
-const clean=o=>{const{id,_d,_v,...r}=o;if(!r.org)delete r.org;if(!r.por)delete r.por;return JSON.parse(JSON.stringify(r))};
+const clean=o=>{const{id,_d,_v,...r}=o;if(!r.org)delete r.org;if(!r.por)delete r.por;if(!r.ped)delete r.ped;return JSON.parse(JSON.stringify(r))};
 /* "org" marca a cópia de um convite aceito: {id e nome de quem convidou, item original}. O que é comum só quem convidou altera */
 /* "por" marca a atividade que o responsável incluiu na agenda do assistente: {id e nome dele}. Enquanto houver vínculo, só ele altera e exclui; o assistente conclui e escolhe o aviso */
 const trava=o=>own(o)&&!!o.por&&resp().includes(o.por.id)&&pes(o.por.id)?.ativo!==false,mando=o=>!own(o)&&o.por?.id===ME.id&&assi().includes(o._d),subs=()=>assi().map(pes).filter(p=>p?.ativo);
@@ -68,10 +68,10 @@ const edita=o=>own(o)?!o.org&&!trava(o):mando(o),raiz=o=>o.org?.item||o.id;
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(14))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
 /* aceita só registros no formato esperado */
-const RC=/^([0-9A-Z]{12}\d{2}|\d{11})$/,RD=/^\d{4}-\d\d-\d\d$/,RT=/^([01]\d|2[0-3]):[0-5]\d$/;
+const RC=/^([0-9A-Z]{12}\d{2}|\d{11})$/,RD=/^\d{4}-\d\d-\d\d$/,RP=/^[0-9a-z-]{20,64}\|(x|\d{4}-\d\d-\d\d)$/,RT=/^([01]\d|2[0-3]):[0-5]\d$/;
 function norm(c,o){
   if(c==='cals'||c==='lists')return{...o,name:String(o.name||'Sem nome'),color:hex(o.color,'#003865')};
-  o={...o,title:String(o.title||''),desc:String(o.desc||''),ex:Array.isArray(o.ex)?o.ex:[],rec:o.rec&&'dwmy'.includes(o.rec.f)?o.rec:null,forn:RC.test(o.forn)?o.forn:null,guests:Array.isArray(o.guests)?o.guests.filter(g=>g&&(g.id||g.n)):[],org:o.org?.id&&o.org.item?o.org:null,por:o.por?.id?o.por:null};
+  o={...o,title:String(o.title||''),desc:String(o.desc||''),ex:Array.isArray(o.ex)?o.ex:[],rec:o.rec&&'dwmy'.includes(o.rec.f)?o.rec:null,forn:RC.test(o.forn)?o.forn:null,guests:Array.isArray(o.guests)?o.guests.filter(g=>g&&(g.id||g.n)):[],org:o.org?.id&&o.org.item?o.org:null,por:o.por?.id?o.por:null,ped:RP.test(o.ped)?o.ped:null};
   if(c==='tasks'){o.d1=RD.test(o.d1)?o.d1:null;o.t1=o.d1&&RT.test(o.t1)?o.t1:null;o.done=o.done&&typeof o.done==='object'?o.done:{};if(!o.d1)o.rec=null;return o}
   if(!RD.test(o.d1))return null;
   o.d2=RD.test(o.d2)&&o.d2>=o.d1?o.d2:o.d1;o.loc=String(o.loc||'');
@@ -308,7 +308,7 @@ const novasPor=()=>['events','tasks'].flatMap(c=>DB[c].filter(o=>own(o)?o.por?.n
 function convX(c){const t=c.tipo==='tasks',o=norm(c.tipo,{...c.dados,done:{},id:c.item,_d:ME.id});if(!o)return null;const d=o.rec?occ(o,today(),add(today(),400))[0]||o.d1:o.d1;return t?mkT(o,d):mkE(o,d)}
 /* convite sem resposta para evento que já passou continua por uma semana */
 const pedidos=()=>CONV.filter(c=>c.pessoa===ME.id&&c.estado==='pendente').map(c=>({c,x:convX(c)})).filter(o=>o.x&&!(o.x.past&&o.x.a1<nowA()-10080)).sort((a,b)=>(a.x.a0??1e12)-(b.x.a0??1e12)),novas=()=>CONV.filter(c=>c.pessoa===ME.id?c.novo_convidado:c.novo_dono).map(c=>({c,x:convX(c)})).filter(o=>o.x);
-const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),rhN=()=>RHI?.nivel?RHI.atestados+RHI.prazos:0,conta=()=>pedidos().length+novas().length+novasPor().length+lateTasks().length+deHoje().length+rhN();
+const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),rhN=()=>RHI?.nivel?RHI.atestados+RHI.prazos:0,conta=()=>pedidos().length+novas().length+novasPor().length+paraConferir().length+lateTasks().length+deHoje().length+rhN();
 /* como está cada convidado, para quem convidou */
 const CE={aceito:['check_circle','vai participar'],pendente:['schedule','ainda não respondeu'],recusado:['block','recusou']};
 function estadoDe(it,g,d){const c=CONV.find(c=>c.item===it.id&&c.pessoa===g.id);if(!c||!CE[c.estado])return null;if(c.tipo==='tasks'&&c.estado==='aceito')return c.feito?.[dk(it,d)]?['check_circle','concluiu']:['radio_button_unchecked','aceitou, ainda não concluiu'];return CE[c.estado]}
@@ -392,7 +392,7 @@ const erro=(e,p)=>{
   if(c==='same_password')return'A nova senha precisa ser diferente da atual.';
   if(c==='reauthentication_needed')return'Por segurança, saia, entre de novo e troque a senha em seguida.';
   if(c==='weak_password')return'Senha fraca. Use mais caracteres, com letras e números.';
-  if(/^RH: /.test(m))return m.slice(4,5).toUpperCase()+m.slice(5)+'.';
+  const av=m.match(/^(?:RH|PED): (.)(.*)/s);if(av)return av[1].toUpperCase()+av[2]+'.';
   if(/^PGRST30/.test(c)||/jwt/i.test(m))return'Sua sessão expirou. Saia e entre de novo.';
   if(c==='42501'||c==='22023')return/master|senha|Pessoa|Convite/.test(m)?m+'.':'Seu acesso não permite esta alteração.';
   if(c==='23514')return'Texto grande demais para salvar. Reduza a descrição.';
@@ -405,20 +405,20 @@ async function askScope(verb,kind,opts){
 const colOf=x=>x.kind==='t'?'tasks':'events';
 const live=x=>{const c=DB[colOf(x)].find(i=>i.id===x.it.id);if(!c)snack('Este item já foi excluído.');return c};
 async function applyEdit(x,body,msg,recCh){
-  const C=colOf(x),cur=live(x);if(!cur)return false;const base=clean(cur);
-  if(!cur.rec)return commit([[C,cur.id,{...base,...body}]],msg);
+  const C=colOf(x),cur=live(x);if(!cur)return false;const base=clean(cur),pd=cur.forn?{ped:chP(cur,x.d)}:{};
+  if(!cur.rec)return commit([[C,cur.id,{...base,...body,...(body.rec?pd:{})}]],msg);
   let sc=await askScope('Alterar',x.kind,recCh?['next','all']:['one','next','all']);if(!sc)return false;
   const dl=body.d1?diff(x.d,body.d1):0,sh=o=>Object.fromEntries(Object.entries(o||{}).map(([d,v])=>[add(d,dl),v]));
-  if(sc==='one'){const nb={...base,...body,rec:null,ex:[],deriva:cur.id};if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{};return commit([[C,newId(),nb,cur._d],[C,cur.id,{...base,ex:[...base.ex,x.d]}]],msg)}
+  if(sc==='one'){const nb={...base,...body,rec:null,ex:[],deriva:cur.id,...pd};if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{};return commit([[C,newId(),nb,cur._d],[C,cur.id,{...base,ex:[...base.ex,x.d]}]],msg)}
   if(sc==='next'&&x.d>cur.d1){
-    const nb={...base,...body,ex:base.ex.filter(d=>d>x.d).map(d=>add(d,dl)),deriva:cur.id},r=nb.rec;
+    const nb={...base,...body,ex:base.ex.filter(d=>d>x.d).map(d=>add(d,dl)),deriva:cur.id,...pd},r=nb.rec;
     if(r?.count&&r.count===cur.rec.count)nb.rec={...r,count:Math.max(1,r.count-occ({...cur,d2:null,ex:[]},cur.d1,add(x.d,-1)).length)};
     if(x.kind==='t')nb.done=nb.rec?sh(Object.fromEntries(Object.entries(cur.done).filter(([d])=>d>=x.d))):cur.done[x.d]?{x:cur.done[x.d]}:{};
     return commit([[C,newId(),nb,cur._d],[C,cur.id,{...base,rec:{...cur.rec,until:add(x.d,-1),count:null}}]],msg);
   }
   const nb={...base,...body};
   if(body.rec){nb.d1=add(cur.d1,dl);if(x.kind==='e')nb.d2=add(nb.d1,diff(body.d1,body.d2));nb.ex=base.ex.map(d=>add(d,dl));if(x.kind==='t')nb.done=sh(cur.done)}
-  else{nb.ex=[];if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{}}
+  else{nb.ex=[];Object.assign(nb,pd);if(x.kind==='t')nb.done=cur.done[x.d]?{x:cur.done[x.d]}:{}}
   return commit([[C,cur.id,nb]],msg);
 }
 /* a cor é de cada pessoa: não muda a dos convidados nem a de quem incluiu. Numa repetição só dela, pergunta em quais datas */
@@ -506,7 +506,7 @@ function detH(x){
   const rt=i.rec?recText(i.rec,i.d1):'',ppl=i.guests||[],rq=h||t&&!x.t1||!w&&i.remind===undefined?null:lemb(x.kind,i),rm=rq!=null?remL(x.kind,i.allDay).find(r=>r[0]===rq)?.[1]:'';
   return`<div class="tpb">${w&&i.org?`<button class="ib" data-x="del" aria-label="Tirar da minha agenda" title="Tirar da minha agenda">${ic('delete')}</button>`:ed?`<button class="ib" data-x="edit" aria-label="Editar" title="Editar (E)">${ic('edit')}</button><button class="ib" data-x="dup" aria-label="Duplicar" title="Duplicar">${ic('content_copy')}</button><button class="ib" data-x="del" aria-label="Excluir" title="Excluir (Delete)">${ic('delete')}</button>`:''}<button class="ib" data-x="close" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>
   <div class="dr${x.done?' done':''}" style="${cv(x.color)}"><i class="sq"></i><div><h3>${esc(x.title)}</h3><small style="font-size:14px;color:inherit">${x.d1?esc(when(x)):'Sem data'}</small>${rt?`<small>${esc(rt)}</small>`:''}</div></div>
-  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>${rot(i.forn)} ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${i.loc?R('location_on',link(i.loc)):''}${i.org?R('person',`Convite de ${esc(gname(i.org))}`):''}${i.por?R('person',`Atividade incluída por ${i.por.id===ME.id?'você':esc(gname(i.por))}`):''}${ppl.length?R('group',`${ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gl">${ppl.map(g=>{const e=estadoDe(i,g,x.d);return`<div>${face(g)}<span>${esc(gname(g))}${g.id===ME.id?' (você)':''}${e?`<small>${e[1]}</small>`:''}</span>${e?ic(e[0]):''}</div>`}).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${cv1&&(t?x.t1:true)?R('notifications',`<select class="f" data-y="remind" aria-label="Notificação">${remL(x.kind,i.allDay).map(([v,n])=>opt(String(v),n,v===(rq??null))).join('')}</select>`):rm?R('notifications',rm):''}
+  ${i.forn?R('storefront',`<div class="ff"><div>${esc(fnome(i.forn))}<small>${rot(i.forn)} ${fmtC(i.forn)}</small></div><button class="ib s" data-x="fm" aria-label="Opções do fornecedor" title="Opções do fornecedor">${ic('more_vert')}</button></div>${contatosDe(i.forn).slice(0,5).map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')}`):''}${!h&&temP(i)?R('shopping_cart',pedR(x)):''}${i.loc?R('location_on',link(i.loc)):''}${i.org?R('person',`Convite de ${esc(gname(i.org))}`):''}${i.por?R('person',`Atividade incluída por ${i.por.id===ME.id?'você':esc(gname(i.por))}`):''}${ppl.length?R('group',`${ppl.length+(ppl.length>1?' convidados':' convidado')}<div class="gl">${ppl.map(g=>{const e=estadoDe(i,g,x.d);return`<div>${face(g)}<span>${esc(gname(g))}${g.id===ME.id?' (você)':''}${e?`<small>${e[1]}</small>`:''}</span>${e?ic(e[0]):''}</div>`}).join('')}</div>`):''}${i.desc?R('notes',link(i.desc)):''}${cv1&&(t?x.t1:true)?R('notifications',`<select class="f" data-y="remind" aria-label="Notificação">${remL(x.kind,i.allDay).map(([v,n])=>opt(String(v),n,v===(rq??null))).join('')}</select>`):rm?R('notifications',rm):''}
   ${R(t?'task_alt':'calendar_today',cv1&&!t&&cals().length>1?`<select class="f" data-y="cal" aria-label="Agenda">${cals().map(c=>opt(c.id,c.name,c.id===calOf(i).id)).join('')}</select>`:h?esc(i.tipo):esc(t?listOf(i).name:calOf(i).name))}${x.tag?R('person',`Agenda de ${esc(x.tag)}`):''}
   ${t&&w?`<div class="ft"><button class="btn${x.done?'':' fill'}" data-x="ck">${x.done?'Marcar como não concluída':'Marcar como concluída'}</button></div>`:''}`;
 }
@@ -521,7 +521,7 @@ function openDetail(k,rect){
     if(a==='del'){if(await remove(x))closePop(p);return}
     if(a==='ck'){closePop(p);return toggle(x)}
   };
-  p.el.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)b.dataset.x==='fm'?fornMenu(b,x.it.forn):p.act(b.dataset.x)});
+  p.el.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)b.dataset.x==='fm'?fornMenu(b,x.it.forn):b.dataset.x==='ped'?pedido(x.k):p.act(b.dataset.x)});
   /* no convite aceito, a pessoa só escolhe o aviso e a agenda dela */
   p.el.addEventListener('change',e=>{const k=e.target.dataset.y,cur=k&&live(x),v=e.target.value;if(cur)commit([[colOf(x),cur.id,{...clean(cur),...(k==='remind'?{remind:v==='null'?null:+v}:{cal:v,color:null})}]],k==='remind'?'Notificação alterada':'Agenda alterada')});
   $('[data-x=close]',p.el).focus({preventScroll:true});
@@ -536,18 +536,19 @@ function dayPop(d,rect,late){
 const NOV={incluiu:'incluiu na sua agenda',mudou:'alterou',cancelou:'cancelou',aceitou:'aceitou',recusou:'recusou',concluiu:'concluiu a tarefa'};
 function notif(b){
   const h=()=>{
-    const pd=pedidos(),nv=novas(),np=novasPor(),nn=nv.length+np.length,lt=lateTasks(),hj=deHoje(),sd=DB.tasks.filter(o=>own(o)&&!o.d1).map(curTask).filter(x=>x&&!x.done),q=x=>x.d1?esc(when(x)):'Sem data',sec=(t,n,c,a='')=>n?`<div class="nh"><span>${t}</span>${a}</div>${c}`:'';
+    const pd=pedidos(),nv=novas(),np=novasPor(),nn=nv.length+np.length,pp=paraConferir(),lt=lateTasks(),hj=deHoje(),sd=DB.tasks.filter(o=>own(o)&&!o.d1).map(curTask).filter(x=>x&&!x.done),q=x=>x.d1?esc(when(x)):'Sem data',sec=(t,n,c,a='')=>n?`<div class="nh"><span>${t}</span>${a}</div>${c}`:'';
     return`<div class="hd"><b>Notificações</b><button class="ib" data-x="close" aria-label="Fechar">${ic('close')}</button></div>
     ${sec('RH',rhN(),[[RHI?.atestados,'atestado para conferir','atestados para conferir','atestado'],[RHI?.prazos,'prazo chegando ou vencido','prazos chegando ou vencidos','prazos']].filter(o=>o[0]).map(([n,a,b,v])=>`<div class="nv ln"><button data-rhv="${v}"><span><b>${n}</b> ${n>1?b:a}</span><small>Abrir a área do RH</small></button></div>`).join(''))}${sec('Convites para responder',pd.length,pd.map(({c,x})=>{const d={...x.it,kind:x.kind,d1:x.d1,d2:x.d2,guests:[]},ch=choqueH(d,c.item);return`<div class="nv"><b>${esc(x.title)}</b><small>${esc(gname({id:c.de}))} convidou você · ${x.kind==='t'?'Tarefa':'Evento'}</small><small>${q(x)}${x.past?' · já passou':''}${x.it.rec?' · '+esc(recText(x.it.rec,x.it.d1)):''}</small>${x.it.loc?`<small>${esc(x.it.loc)}</small>`:''}${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${ch?`<div class="choq">${ic('event_busy')}<div>${ch}</div></div>`:''}<div class="ft"><button class="btn" data-rs="recusado" data-it="${esc(c.item)}">Recusar</button><button class="btn fill" data-rs="aceito" data-it="${esc(c.item)}">Aceitar</button></div></div>`}).join(''))}
     ${sec('Novidades',nn,np.map(({o,n,q:quem,x})=>`<div class="nv ln"><button data-ver="${esc(x.k)}"><span><b>${esc(quem)}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}</small></button><button class="ib s" data-lido="${esc(o.id)}" data-ps="${esc(ME.id)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`).join('')+nv.map(({c,x})=>{const eu=c.pessoa===ME.id,n=eu?c.novo_convidado:c.novo_dono,o=DB[c.tipo].find(o=>own(o)&&raiz(o)===c.item),k=o&&(x.kind==='e'?'e:':'t:')+o.id+'|'+(x.d1||'');return`<div class="nv ln"><button${k?` data-ver="${esc(k)}"`:' disabled'}><span><b>${esc(gname({id:eu?c.de:c.pessoa}))}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}${n==='cancelou'?' · saiu da sua agenda':''}</small></button><button class="ib s" data-lido="${esc(c.item)}" data-ps="${esc(c.pessoa)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`}).join(''),nn>1?'<button class="lk" data-lido="">Marcar todas como lidas</button>':'')}
-    ${sec('Tarefas atrasadas',lt.length,lt.map(taskRow).join(''))}${sec('Tarefas de hoje',hj.length,hj.map(taskRow).join(''))}${sec('Tarefas sem data',sd.length,sd.map(taskRow).join(''))}
-    ${rhN()+pd.length+nn+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
+    ${sec('Pedidos para conferir',pp.length,pp.map(({e,x})=>`<div class="nv ln"><button data-pdk="${esc(x.k)}"><span><b>${esc(fnome(x.it.forn))}</b></span><small>${esc([e.s==='ok'?'OK suspenso: há mensagem nova':valP(e.pr)||'Pedido pronto',x.tag?'Agenda de '+x.tag:'',x.d1?when(x):''].filter(Boolean).join(' · '))}</small></button></div>`).join(''))}${sec('Tarefas atrasadas',lt.length,lt.map(taskRow).join(''))}${sec('Tarefas de hoje',hj.length,hj.map(taskRow).join(''))}${sec('Tarefas sem data',sd.length,sd.map(taskRow).join(''))}
+    ${rhN()+pd.length+nn+pp.length+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
   };
-  for(const r of $$('#rems [data-rk]'))if(/^[cnpqr](:|$)/.test(r.dataset.rk))baixa(r.dataset.rk); /* já está tudo aqui */
+  for(const r of $$('#rems [data-rk]'))if(/^[cnopqr](:|$)/.test(r.dataset.rk))baixa(r.dataset.rk); /* já está tudo aqui */
   const p=pop(h(),'dp nt',rc(b),{end:true});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label','Notificações');p.re=()=>{const y=p.el.scrollTop;p.el.innerHTML=h();p.el.scrollTop=y;place(p)};
   p.el.addEventListener('click',e=>{
     let b;if(e.target.closest('[data-x=close]'))return closePop(p);
     if(b=e.target.closest('[data-rhv]')){closePop(p);return A.mrh(b.dataset.rhv)}
+    if(b=e.target.closest('[data-pdk]'))return pedido(b.dataset.pdk);
     if(b=e.target.closest('[data-ver]')){const k=b.dataset.ver;return byKey(k)?openDetail(k,rc(b)):snack('Este item não está mais nesta data.')}
     if(b=e.target.closest('[data-lido]')){b.disabled=true;return lido1(b.dataset.lido,b.dataset.ps)}
     if(b=e.target.closest('[data-rs]')){const a=b.dataset.rs==='aceito';$$('[data-rs]',b.parentElement).forEach(o=>o.disabled=true);responde(b.dataset.it,b.dataset.rs,a?'Convite aceito. Já está na sua agenda.':'Convite recusado','pendente')}
@@ -698,7 +699,7 @@ const mascara=(el,f)=>el.addEventListener('input',()=>{if(el.selectionStart===el
 const fnome=c=>FORN.get(c)?.razao||'Fornecedor '+fmtC(c),contatosDe=c=>CONT.filter(o=>o.fornecedor===c),podeM=o=>master()||o.criado_por===ME.id;
 const wa=f=>`<a class="wa" href="https://wa.me/55${esc(f)}" target="_blank" rel="noopener" title="Abrir conversa no WhatsApp">${ic('chat')}${esc(fmtF(f))}</a>`;
 function achaForn(v){const t=nrm(v).split(/\s+/).filter(Boolean),c=soCnpj(v),n=/\d{3}/.test(String(v).replace(/[.\/-]/g,''));return[...FORN.values()].filter(f=>{const r=f.tx??nrm(f.razao);return t.every(w=>r.includes(w))||n&&f.cnpj.includes(c)}).sort((a,b)=>a.razao.localeCompare(b.razao))}
-async function tudo(t,cols,o){const l=[];for(;;){const{data,error}=await sb.from(t).select(cols).order(o).range(l.length,l.length+999);if(error)throw error;if(!data.length)return l;l.push(...data)}}
+async function tudo(t,cols,o,f=q=>q){const l=[];for(;;){const{data,error}=await f(sb.from(t).select(cols)).order(o).range(l.length,l.length+999);if(error)throw error;if(!data.length)return l;l.push(...data)}}
 async function loadForn(){
   const n=++fSeq,[f,c,q]=await Promise.all([tudo('fornecedores','cnpj,razao,criado_por','cnpj'),tudo('contatos','id,fornecedor,nome,fone,tipo,criado_por','id'),sb.rpc('donos_fornecedores')]);
   if(n!==fSeq)return;FORN=new Map(f.map(o=>[o.cnpj,o]));CONT=c.sort((a,b)=>a.nome.localeCompare(b.nome));if(q.data){DONOS=q.data.donos||{};DNOME=q.data.nomes||{}}
@@ -764,9 +765,9 @@ const certeza=(h,p,b)=>dlg(`<h3>${h}</h3><p>${p}</p><div class="ft"><button clas
 function ficha(c){
   return dlg('',d=>{
     d.className='largo';let av='',ok=true;const diz=(t,b=true)=>{av=t;ok=b;draw()};
-    const draw=()=>{const l=contatosDe(c);d.innerHTML=`<h3>${esc(fnome(c))}</h3><p>${rot(c)} ${fmtC(c)}</p><div class="lista">${l.map(o=>`<div class="pl"><div><b>${esc(o.nome)}</b><small>${esc(o.tipo)}</small></div>${wa(o.fone)}<button class="ib s" data-ec="${esc(o.id)}" aria-label="Opções de ${esc(o.nome)}" title="Opções">${ic('more_vert')}</button></div>`).join('')||'<p>Nenhum contato cadastrado.</p>'}</div><div class="err${ok?' ok':''}" role="status">${esc(av)}</div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Adicionar contato</button><button class="btn fill" data-r="">Fechar</button></div>`};
+    const draw=()=>{const l=contatosDe(c);d.innerHTML=`<h3>${esc(fnome(c))}</h3><p>${rot(c)} ${fmtC(c)}</p>${PEDE?`<div class="rgr"><div><b>Regras do pedido</b>${regB(c)||'<small>Nenhuma regra preenchida ainda.</small>'}${REG.has(c)&&faltaR(c).length?`<small class="jt">Falta: ${esc(faltaR(c).join(', '))}</small>`:''}</div><button class="btn line" data-x="regras">${REG.has(c)?'Alterar':'Preencher'}</button></div><h4>Contatos</h4>`:''}<div class="lista">${l.map(o=>`<div class="pl"><div><b>${esc(o.nome)}</b><small>${esc(o.tipo)}</small></div>${wa(o.fone)}<button class="ib s" data-ec="${esc(o.id)}" aria-label="Opções de ${esc(o.nome)}" title="Opções">${ic('more_vert')}</button></div>`).join('')||'<p>Nenhum contato cadastrado.</p>'}</div><div class="err${ok?' ok':''}" role="status">${esc(av)}</div><div class="ft" style="justify-content:space-between"><button class="btn line" data-x="novo">${ic('add')}Adicionar contato</button><button class="btn fill" data-r="">Fechar</button></div>`};
     d.addEventListener('click',async e=>{
-      if(e.target.closest('[data-x=novo]')){if(await cadContato(c))diz('Contato salvo.');return}
+      if(e.target.closest('[data-x=novo]')){if(await cadContato(c))diz('Contato salvo.');return}if(e.target.closest('[data-x=regras]'))return regras(c);
       const b=e.target.closest('[data-ec]'),o=b&&CONT.find(i=>i.id===b.dataset.ec);if(!o)return;
       menu(b,[{t:'Editar contato',ic:'edit',f:async()=>{if(await cadContato(c,o))diz('Contato salvo.')}},...(podeM(o)?[{t:'Excluir contato',ic:'delete',async f(){if(!await certeza(`Excluir ${esc(o.nome)}?`,'O contato some para todos.','Excluir'))return;const{data,error}=await sb.from('contatos').delete().eq('id',o.id).select('id');await loadForn().catch(()=>{});error||!data.length?diz(erro(error,'Não foi possível excluir este contato.'),false):diz('Contato excluído.')}}]:[])],{end:true,host:d});
     });
@@ -777,9 +778,9 @@ function verForn(c){closeAll();$$('dialog[open]').forEach(d=>d.close());Q=fmtC(c
 /* os três pontinhos do fornecedor */
 function fornMenu(b,c,o={}){
   const f=FORN.get(c),diz=o.diz||snack;if(!f)return snack('Este fornecedor não está mais no cadastro.');
-  menu(b,[{t:'Contatos e WhatsApp',ic:'chat',f:()=>ficha(c)},...(o.form?[]:[{t:'Ver compromissos',ic:'event',f:()=>verForn(c)}]),{t:'Copiar '+rot(c),ic:'content_copy',f(){navigator.clipboard.writeText(c).then(()=>diz(rot(c)+' copiado'),()=>diz(`Não foi possível copiar. O ${rot(c)} é ${fmtC(c)}`))}},'-',
+  menu(b,[{t:'Contatos e WhatsApp',ic:'chat',f:()=>ficha(c)},...(PEDE?[{t:'Regras do pedido',ic:'shopping_cart',f:()=>regras(c)}]:[]),...(o.form?[]:[{t:'Ver compromissos',ic:'event',f:()=>verForn(c)}]),{t:'Copiar '+rot(c),ic:'content_copy',f(){navigator.clipboard.writeText(c).then(()=>diz(rot(c)+' copiado'),()=>diz(`Não foi possível copiar. O ${rot(c)} é ${fmtC(c)}`))}},'-',
     {t:'Corrigir '+rotN(c),ic:'edit',async f(){const n=await nameDlg('Corrigir '+rotN(c),{name:f.razao},0,150);if(!n||n.name===f.razao)return;const razao=n.name.replace(/\s+/g,' '),{data,error}=await sb.from('fornecedores').update({razao}).eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error||!data.length?erro(error,'Não foi possível corrigir. Tente de novo.'):c.length===11?'Nome corrigido':'Razão social corrigida');o.depois?.()}},
-    ...(master()&&!o.form?[{t:'Excluir fornecedor',ic:'delete',async f(){if(!await certeza(`Excluir ${esc(fnome(c))}?`,'O fornecedor e os contatos dele somem para todos.','Excluir'))return;const{data,error}=await sb.from('fornecedores').delete().eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error?erro(error,'Não foi possível excluir. Tente de novo.'):data.length?'Fornecedor excluído':'Este fornecedor está em algum compromisso e não pode ser excluído.')}}]:[])],{end:true,host:b.closest('dialog')||undefined});
+    ...(master()&&!o.form?[{t:'Excluir fornecedor',ic:'delete',async f(){if(!await certeza(`Excluir ${esc(fnome(c))}?`,'O fornecedor e os contatos dele somem para todos.','Excluir'))return;const{data,error}=await sb.from('fornecedores').delete().eq('cnpj',c).select('cnpj');await loadForn().catch(()=>{});diz(error?error.code==='23503'?'Este fornecedor já tem conversa de pedido e não pode ser excluído.':erro(error,'Não foi possível excluir. Tente de novo.'):data.length?'Fornecedor excluído':'Este fornecedor está em algum compromisso e não pode ser excluído.')}}]:[])],{end:true,host:b.closest('dialog')||undefined});
 }
 /* consulta pelo formulário: clicar no nome escolhe */
 async function fornecedores(){
@@ -801,16 +802,17 @@ async function fornecedores(){
 }
 
 /* ---------- aba Fornecedores: a carteira de cada um e a lista de todos ---------- */
-let fQ='';
+let fQ='',fR='';
 const fVe=()=>S.fv||([...FORN.keys()].some(meu)?'meus':'todos');
-const vForn=()=>`<div class="fp"><div class="fpt"><div class="fpc" id="fp-c" role="group" aria-label="Quais fornecedores mostrar"></div><input class="f" id="fp-q" type="search" autocomplete="off" placeholder="Nome, CNPJ, CPF ou contato" aria-label="Procurar fornecedor" value="${esc(fQ)}"><select class="f" id="fp-d" aria-label="Filtrar pelo dono"></select><button class="btn fill" data-a="nforn">${ic('add')}Cadastrar fornecedor</button></div><div class="flin fh" aria-hidden="true"><span>Fornecedor</span><span>Contatos</span><span>Dono</span></div><div class="fpl" id="fp-l"></div></div>`;
+const vForn=()=>`<div class="fp"><div class="fpt"><div class="fpc" id="fp-c" role="group" aria-label="Quais fornecedores mostrar"></div><input class="f" id="fp-q" type="search" autocomplete="off" placeholder="Nome, CNPJ, CPF ou contato" aria-label="Procurar fornecedor" value="${esc(fQ)}"><select class="f" id="fp-d" aria-label="Filtrar pelo dono"></select><select class="f" id="fp-r" aria-label="Filtrar pelas regras do pedido" hidden></select><button class="btn fill" data-a="nforn">${ic('add')}Cadastrar fornecedor</button></div><div class="flin fh" aria-hidden="true"><span>Fornecedor</span><span>Contatos</span><span class="fg">Regras do pedido</span><span>Dono</span></div><div class="fpl" id="fp-l"></div></div>`;
 function drawForn(){
   const v=fVe(),L=$('#fp-l'),y=L.scrollTop,ks=[...FORN.keys()],n=ks.filter(meu).length,q={};for(const c of ks){const k=dono(c);q[k]=(q[k]||0)+1}
   $('#fp-c').innerHTML=[['meus','Minha carteira',n],['todos','Todos',ks.length]].map(([k,t,m])=>`<button data-fv="${k}" aria-pressed="${v===k}">${t} <small>${m}</small></button>`).join('');
   const D=$('#fp-d');D.hidden=v==='meus';if(S.fd&&S.fd!=='-'&&!q[S.fd])S.fd='';
   D.innerHTML=opt('','Qualquer dono',!S.fd)+opt('-',`Sem dono (${q['']||0})`,S.fd==='-')+Object.keys(q).filter(Boolean).map(k=>[k,dnome(k)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,t])=>opt(k,`${t} (${q[k]})`,S.fd===k)).join('');
-  const l=achaForn(fQ).filter(f=>v==='meus'?meu(f.cnpj):!S.fd||(S.fd==='-'?!dono(f.cnpj):dono(f.cnpj)===S.fd));
-  L.innerHTML=l.slice(0,500).map(f=>{const c=f.cnpj,k=dono(c),ct=contatosDe(c);return`<div class="flin"><button class="fo" data-ff="${c}"><b>${esc(f.razao)}</b><small>${rot(c)} ${fmtC(c)}</small></button><div class="fc">${ct.map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')||`<button class="lk" data-fc="${c}">Adicionar contato</button>`}</div><div class="fd${k?'':' nd'}">${k?esc(dnome(k)):'Sem dono'}</div><button class="ib" data-fm="${c}" aria-label="Opções de ${esc(f.razao)}" title="Opções">${ic('more_vert')}</button></div>`}).join('')+(l.length>500?`<p>Mostrando 500 de ${l.length}. Digite o nome para achar os outros.</p>`:'')||`<p class="fv">${fQ?'Nenhum fornecedor encontrado.':v==='meus'?'Sua carteira ainda está vazia. O fornecedor entra aqui sozinho quando só você marca compromisso com ele ou quando você o cadastra. Se outra pessoa também usa, ele fica sem dono e continua em Todos.':'Nenhum fornecedor aqui.'}</p>`;
+  const l0=achaForn(fQ).filter(f=>v==='meus'?meu(f.cnpj):!S.fd||(S.fd==='-'?!dono(f.cnpj):dono(f.cnpj)===S.fd)),R=$('#fp-r'),ft=new Set(PEDE?l0.filter(f=>faltaR(f.cnpj).length).map(f=>f.cnpj):[]);
+  $('.fp').classList.toggle('cped',!!PEDE);R.hidden=!PEDE;R.innerHTML=opt('','Regras: todos',!fR)+opt('f',`Falta preencher (${ft.size})`,fR==='f')+opt('p',`Preenchidas (${l0.length-ft.size})`,fR==='p');const l=!PEDE||!fR?l0:l0.filter(f=>ft.has(f.cnpj)===(fR==='f'));
+  L.innerHTML=l.slice(0,500).map(f=>{const c=f.cnpj,k=dono(c),ct=contatosDe(c);return`<div class="flin"><button class="fo" data-ff="${c}"><b>${esc(f.razao)}</b><small>${rot(c)} ${fmtC(c)}</small></button><div class="fc">${ct.map(o=>`<div class="cw"><span>${esc(o.nome)} <small>${esc(o.tipo)}</small></span>${wa(o.fone)}</div>`).join('')||`<button class="lk" data-fc="${c}">Adicionar contato</button>`}</div>${PEDE?`<div class="fg"><button class="lk" data-fr="${c}">${!REG.has(c)?'Preencher regras':ft.has(c)?'Falta: '+esc(faltaR(c).join(', ')):`<span>${pl(REG.get(c).regras.length,'regra','regras')}</span>`}</button></div>`:''}<div class="fd${k?'':' nd'}">${k?esc(dnome(k)):'Sem dono'}</div><button class="ib" data-fm="${c}" aria-label="Opções de ${esc(f.razao)}" title="Opções">${ic('more_vert')}</button></div>`}).join('')+(l.length>500?`<p>Mostrando 500 de ${l.length}. Digite o nome para achar os outros.</p>`:'')||`<p class="fv">${fQ||fR?'Nenhum fornecedor encontrado.':v==='meus'?'Sua carteira ainda está vazia. O fornecedor entra aqui sozinho quando só você marca compromisso com ele ou quando você o cadastra. Se outra pessoa também usa, ele fica sem dono e continua em Todos.':'Nenhum fornecedor aqui.'}</p>`;
   L.scrollTop=y;
 }
 /* o master liga a conta da pessoa ao nome dela no Sysmo, para a carteira vir dos pedidos de compra */
@@ -820,6 +822,131 @@ async function comprador(id){
   if(v===null||v===undefined||v===String(at))return;
   const r=await sb.rpc('ligar_comprador',{quem:id,comprador:v===''?null:+v});await loadForn().catch(()=>{});snack(r.error?erro(r.error,'Não foi possível salvar. Tente de novo.'):'Carteira atualizada');
 }
+
+/* ---------- pedido de compra: regras do fornecedor, conversa e OK no compromisso. Só para o Comercial, compradores e masters (quem decide é o banco, privado.compras) ---------- */
+let PEDE='',REG=new Map(),PLOG=[],pSeq=0,rT=0;
+const LJ=['Matriz','Guarani','Vila Rosa','Mercado Roselândia','Frederico Linck','Jamaica','Produção'],WC=['dom','seg','ter','qua','qui','sex','sáb'];
+const FQ=[['semanal','Toda semana'],['quinzenal','A cada 15 dias'],['mensal','Uma vez por mês'],['avulso','Quando precisar']],DT=[['loja','Em cada loja'],['cd','No CD']],min1=t=>t[0].toLowerCase()+t.slice(1),FM=[['avisar','Avisar e esperar a decisão'],['completar','Completar com o que mais vende'],['esperar','Deixar para o próximo pedido']];
+const rs=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),nm=(l,k)=>l.find(o=>o[0]===k)?.[1]||'',pl=(n,a,b)=>`${n} ${n===1?a:b}`;
+const fHo=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}),hora=t=>fHo.format(new Date(t)).replace(',',' às');
+async function loadPed(){
+  const n=++pSeq,u=await sb.rpc('usa_pedido');if(n!==pSeq)return;
+  if(u.error&&u.error.code!=='PGRST202')return;if(!u.data){PEDE='';REG=new Map();PLOG=[];return refresh()}
+  const[r,l]=await Promise.all([tudo('fornecedor_regras','fornecedor,cod_sysmo,obs,regras,alterado_por,alterado_em','fornecedor'),tudo('pedido_log','id,item,dia,dono,fornecedor,autor,tipo,texto,dados,criado_em','id',q=>q.gte('criado_em',add(today(),-120)))]);
+  if(n!==pSeq)return;PEDE=u.data;REG=new Map(r.map(o=>[o.fornecedor,o]));PLOG=l;refresh();remind();
+}
+const pedMudou=()=>{clearTimeout(rT);rT=setTimeout(()=>loadPed().catch(()=>{}),300)};
+function chegouPed(p){if(!PEDE||p.eventType!=='INSERT'||!p.new?.id)return pedMudou();if(!PLOG.some(l=>l.id===p.new.id)){PLOG=[...PLOG,p.new].sort((a,b)=>a.id-b.id);refresh();remind()}}
+/* o que ainda falta para dar para calcular o pedido */
+const faltaR=c=>{const r=REG.get(c),l=r?.regras||[],K=[['lojas','lojas'],['cob','dias de cobertura'],['ent','dias de logística']];return[...(r?.cod_sysmo?[]:['código do Sysmo']),...K.filter(([k])=>!l.length||l.some(o=>o[k]===undefined)).map(o=>o[1])]};
+const diasT=d=>d.length===7?'todos os dias':[...d].sort((a,b)=>(a||7)-(b||7)).map(i=>WC[i]).join(', ');
+const regT=r=>[r.lojas?r.lojas.length===LJ.length?'Todas as lojas':r.lojas.join(', '):'',r.dias?diasT(r.dias):'',r.freq?nm(FQ,r.freq).toLowerCase():'',r.cob!==undefined?`cobertura ${pl(r.cob,'dia','dias')}`:'',r.ent!==undefined?`logística ${pl(r.ent,'dia','dias')}`:'',r.min!==undefined?`mínimo ${rs(r.min)}`:'',r.limite?`até ${r.limite}`:'',r.destino?`entrega ${min1(nm(DT,r.destino))}`:'',r.falta?`abaixo do mínimo: ${nm(FM,r.falta).toLowerCase()}`:'',r.obs||''].filter(Boolean).join(' · ');
+const regB=c=>{const r=REG.get(c);return`${r?.cod_sysmo?`<small>Código no Sysmo: ${r.cod_sysmo}</small>`:''}${(r?.regras||[]).map(o=>`<div class="rgt">${esc(regT(o))}</div>`).join('')}${r?.obs?`<div class="rgt">${esc(r.obs)}</div>`:''}`};
+/* formulário das regras: começa todo em branco, quem preenche é o Comercial */
+function regras(c){
+  const at=REG.get(c),l=at?.regras?.length?at.regras:[{}];let mexeu=false,n=0;
+  const sel=(k,o,v)=>`<select class="f" data-g="${k}">${opt('','Escolher',!v)}${o.map(([a,b])=>opt(a,b,a===v)).join('')}</select>`,num=(k,v,ph)=>`<input class="f" data-g="${k}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="${ph}" value="${v??''}">`;
+  const bloco=(r={})=>{const g=++n;return`<fieldset class="rgp"><legend>Regra</legend><button class="ib s" data-x="tira" type="button" aria-label="Tirar esta regra" title="Tirar esta regra">${ic('delete')}</button>
+    <div class="cp">Lojas<div class="esc" data-g="lojas" role="group" aria-label="Lojas">${LJ.map(j=>`<label><input type="checkbox" value="${j}"${r.lojas?.includes(j)?' checked':''}><span>${j}</span></label>`).join('')}</div></div>
+    <div class="cp">Dia do pedido<div class="esc" data-g="dias" role="group" aria-label="Dia do pedido">${[1,2,3,4,5,6,0].map(i=>`<label title="${WD[i]}"><input type="checkbox" value="${i}"${r.dias?.includes(i)?' checked':''}><span>${WC[i]}</span></label>`).join('')}</div></div>
+    <div class="dois"><label class="cp">Dias de cobertura${num('cob',r.cob,'Quantos dias de venda')}</label><label class="cp">Dias de logística${num('ent',r.ent,'Do pedido até a entrega')}</label>
+    <label class="cp">Frequência${sel('freq',FQ,r.freq)}</label><label class="cp">Horário limite<input class="f" type="time" data-g="limite" value="${r.limite||''}"></label>
+    <label class="cp">Pedido mínimo (R$)<input class="f" data-g="min" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="0,00" value="${r.min!==undefined?Number(r.min).toLocaleString('pt-BR',{minimumFractionDigits:2}):''}"></label><label class="cp">Onde entrega${sel('destino',DT,r.destino)}</label></div>
+    <label class="cp">Se não fechar o mínimo${sel('falta',FM,r.falta)}</label>
+    <label class="cp">Observação desta regra<input class="f" data-g="obs" maxlength="500" autocomplete="off" placeholder="Ex.: só resfriados; não pedir a linha X" value="${esc(r.obs||'')}"></label></fieldset>`.replace('<legend>Regra</legend>',`<legend data-n="${g}">Regra</legend>`)};
+  const le=d=>{
+    const out=[];
+    for(const[i,b]of $$('.rgp',d).entries()){
+      const r={},g=k=>$(`[data-g=${k}]`,b),e=$$('.rgp',d).length>1?`Regra ${i+1}: `:'',int=(k,a,z,t)=>{const v=g(k).value.trim();if(!v)return'';if(!/^\d+$/.test(v)||+v<a||+v>z)return`${e}confira ${t} (de ${a} a ${z}).`;r[k]=+v;return''};
+      const lj=$$('input:checked',g('lojas')).map(o=>o.value),di=$$('input:checked',g('dias')).map(o=>+o.value);if(lj.length)r.lojas=lj;if(di.length)r.dias=di.sort();
+      const er=int('cob',1,180,'os dias de cobertura')||int('ent',0,90,'os dias de logística');if(er)return{er};
+      const m=g('min').value.replace(/[R$\s]/g,'');if(m){const v=/^\d+\.\d{1,2}$/.test(m)?+m:+m.replace(/\./g,'').replace(',','.');if(!(v>0)||v>=1e7)return{er:`${e}confira o pedido mínimo.`};r.min=Math.round(v*100)/100}
+      for(const k of['freq','limite','destino','falta'])if(g(k).value)r[k]=g(k).value;const o=g('obs').value.replace(/\s+/g,' ').trim();if(o)r.obs=o;
+      if(Object.keys(r).length)out.push(r);
+    }
+    const cs=$('#rg-c',d).value.trim();if(cs&&!/^[1-9]\d{0,6}$/.test(cs))return{er:'Confira o código no Sysmo: só números.'};
+    return{cod:cs?+cs:null,obs:$('#rg-o',d).value.trim()||null,l:out};
+  };
+  return dlg(`<h3 tabindex="-1" autofocus>Regras do pedido</h3><p><b>${esc(fnome(c))}</b><br>${rot(c)} ${fmtC(c)}</p><div class="lista rgl"><div class="dois"><label class="cp">Código no Sysmo<input class="f" id="rg-c" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Código interno do fornecedor" value="${at?.cod_sysmo||''}"></label><p class="dica">É por ele que o pedido é gerado no fornecedor certo.</p></div><div id="rg-l">${l.map(bloco).join('')}</div><button class="btn line" data-x="mais" type="button">${ic('add')}Outra regra</button><p class="dica">Use outra regra quando lojas ou dias têm cobertura, logística ou mínimo diferentes.</p><label class="cp" style="margin-top:14px">Observação fixa do fornecedor<textarea class="f" id="rg-o" maxlength="1000" placeholder="Vale para todos os pedidos deste fornecedor">${esc(at?.obs||'')}</textarea></label></div>${at?`<p class="dica">Última alteração: ${esc(at.alterado_por===ME.id?'você':pnome(at.alterado_por)||'outra pessoa')}, ${hora(at.alterado_em)}</p>`:''}<div class="err" role="alert"></div><div class="ft"><button class="btn" data-x="fecha" type="button">Cancelar</button><button class="btn fill" data-x="salva" type="button">Salvar</button></div>`,d=>{
+    d.className='largo pdg';const er=t=>{$('.err',d).textContent=t||''},conta=()=>{const b=$$('.rgp',d);b.forEach((f,i)=>{$('legend',f).textContent=b.length>1?`Regra ${i+1}`:'Regra'})};conta();
+    const sair=async()=>{if(!mexeu||await certeza('Descartar o que foi digitado?','As regras não foram salvas.','Descartar'))d.close()};
+    d.addEventListener('input',()=>{mexeu=true;er('')});d.addEventListener('cancel',e=>{if(e.target===d&&mexeu){e.preventDefault();sair()}});
+    d.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;
+      if(x==='fecha')return sair();
+      if(x==='mais'){if($$('.rgp',d).length>=12)return er('São no máximo 12 regras por fornecedor.');$('#rg-l',d).insertAdjacentHTML('beforeend',bloco());conta();$$('.rgp',d).at(-1).scrollIntoView({block:'start',behavior:'smooth'});return}
+      if(x==='tira'){const f=b.closest('.rgp');mexeu=true;if($$('.rgp',d).length>1)f.remove();else f.outerHTML=bloco();return conta()}
+      if(x!=='salva')return;const v=le(d);if(v.er)return er(v.er[0].toUpperCase()+v.er.slice(1));b.disabled=true;er('');
+      const{error}=await sb.rpc('salvar_regras',{forn:c,cod:v.cod,obs:v.obs,regras:v.l,visto:at?.alterado_em||null});
+      if(error){er(erro(error,'Não foi possível salvar. Confira a conexão e tente de novo.'));b.disabled=false;return}
+      await loadPed().catch(()=>{});d.close();const f=faltaR(c);snack(f.length&&(v.cod||v.obs||v.l.length)?'Regras salvas. Ainda falta: '+f.join(', '):'Regras salvas');
+    });
+  });
+}
+/* a conversa é do compromisso naquela data. "ped" aponta para a conversa que a data já tinha antes de virar item separado */
+const chP=(it,d)=>it.ped&&(!it.rec||d===it.d1)?it.ped:it.id+'|'+dk(it,d),temP=it=>PEDE==='tudo'&&!!it.forn&&!it.org,conP=x=>{const k=chP(x.it,x.d),o=x.it._d||ME.id;return PLOG.filter(l=>l.item+'|'+l.dia===k&&l.dono===o&&l.fornecedor===x.it.forn)};
+function estP(l){let s='nada',u=null,pr=null;for(const r of l)if(r.tipo!=='msg'){s=r.tipo==='voltar'?'pronto':r.tipo;u=r;if(r.tipo==='pronto')pr=r}return{s,u,pr,dep:l.some(r=>r.tipo==='msg'&&r.autor&&r.id>(u?.id||0))}}
+const quemP=r=>!r.autor?'Claude':r.autor===ME.id?'Você':pnome(r.autor)||'Outra pessoa',valP=r=>[r?.dados?.itens?pl(r.dados.itens,'item','itens'):'',r?.dados?.valor?rs(r.dados.valor):''].filter(Boolean).join(' · ');
+/* título, explicação e tom da situação do pedido */
+function sitP(e){const q=e.u&&quemP(e.u),h=e.u&&hora(e.u.criado_em);return{
+  nada:['Pedido ainda não solicitado','','' ],
+  pedir:['Pedido solicitado',`${q} pediu em ${h}. O Claude monta e avisa aqui.`,'an'],
+  pronto:e.dep?['Correção enviada','O Claude vai ler a mensagem e refazer o pedido.','an']:['Pedido pronto para conferir',valP(e.pr),'at'],
+  ok:e.dep?['OK suspenso','Alguém escreveu depois do OK. O pedido só é digitado com um novo OK.','at']:['Pedido aprovado',`OK de ${q==='Você'?'você':q} em ${h}. Falta digitar no Sysmo.`,'bom'],
+  nao:['Não fazer este pedido',`${q} marcou em ${h}.`,''],
+  digitado:['Pedido digitado no Sysmo',`Nº ${e.u?.dados?.nr||''} · ${h}`,'bom']}[e.s]}
+const pedR=x=>{const l=conP(x),e=estP(l),[t,s]=sitP(e),m=l.at(-1);return`<div class="pdr"><div>${esc(t)}${m?.tipo==='msg'?`<small>${esc(quemP(m))}: ${esc(m.texto.slice(0,90))}</small>`:s?`<small>${esc(s)}</small>`:''}</div><button class="btn${e.s==='pronto'&&!e.dep?' fill':' line'}" data-x="ped">${e.s==='pronto'&&!e.dep?'Conferir':e.s==='nada'?'Fazer pedido':'Abrir'}</button></div>`};
+async function planilha(r){
+  const{data,error}=await sb.storage.from('pedidos').download(r.dados.arquivo);if(error||!data)return snack('Não foi possível abrir a planilha. Tente de novo.');
+  const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=(r.dados.nome||'pedido')+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+/* opções de regra para este pedido: as do dia, todas ou uma só */
+function opR(c,d){const l=REG.get(c)?.regras||[],w=d?dow(d):-1,m=l.filter(r=>r.dias?.includes(w));if(l.length<2)return{o:[['',l]],i:0};const o=[...(m.length>1&&m.length<l.length?[[`As ${m.length} regras de ${WD[w]}`,m]]:[]),[l.length===2?'As 2 regras':`Todas as ${l.length} regras`,l],...l.map(r=>[regT(r),[r]])];return{o,i:m.length===1?o.findIndex(q=>q[1].length===1&&q[1][0]===m[0]):0}}
+function pedido(k){
+  let x=byKey(k);if(!x||!temP(x.it))return snack('Este pedido não está mais nesta data.');closeAll();
+  return dlg(`<div class="pdh"><div><h3>Pedido de compra</h3><p><b>${esc(fnome(x.it.forn))}</b><br>${esc(x.title)} · ${x.d1?esc(when(x)):'Sem data'}</p></div><button class="ib" data-r="" type="button" aria-label="Fechar" title="Fechar">${ic('close')}</button></div><div id="pd-s"></div><div class="lista conv" id="pd-l" role="log" aria-label="Conversa do pedido"></div><div class="err" role="alert"></div><div id="pd-w"><div class="sgs">${['Considere 1 dia a mais','Considere 1 dia a menos','Tirar o item '].map(t=>`<button type="button" data-sg="${t}">${t.trim()}</button>`).join('')}</div><div class="esv"><textarea class="f" id="pd-t" rows="2" maxlength="2000" placeholder="Escreva uma correção ou recado" aria-label="Mensagem do pedido"></textarea><button class="ib" data-x="msg" type="button" aria-label="Enviar" title="Enviar">${ic('send')}</button></div><p class="dica" id="pd-d"></p></div>`,d=>{
+    d.className='largo pdd';const T=$('#pd-t',d),L=$('#pd-l',d),er=t=>{$('.err',d).textContent=t||''};let ant=-1,ocupado=false,rq=null;
+    const draw=()=>{
+      x=byKey(k)||x;const c=x.it.forn,l=conP(x),e=estP(l),[t,s,tom]=sitP(e),f=faltaR(c),op=opR(c,x.d),B=(a,n,cl='line')=>`<button class="btn ${cl}" data-x="${a}" type="button">${n}</button>`,qs=rq??op.i;
+      const bt=e.s==='nada'||e.s==='nao'?(f.length?B('regras','Preencher regras','fill'):B('pedir',e.s==='nao'?'Pedir de novo':'Solicitar pedido','fill'))+(e.s==='nada'?B('nao','Não fazer hoje'):''):e.s==='pedir'?B('nao','Cancelar o pedido'):e.s==='pronto'?B('ok',e.dep?'Dar OK assim mesmo':'Dar OK',e.dep?'line':'fill')+B('nao','Não fazer'):e.s==='ok'?(e.dep?B('ok','Dar OK de novo','fill'):'')+B('voltar','Tirar o OK'):'';
+      const usa=e.s==='nada'||e.s==='nao'?null:l.filter(r=>r.tipo==='pedir').at(-1)?.dados?.regras;
+      $('#pd-s',d).innerHTML=`<div class="sit ${tom}"><b>${esc(t)}</b>${s?`<span>${esc(s)}</span>`:''}${(e.s==='nada'||e.s==='nao')&&f.length?`<span>Para gerar, falta preencher: ${esc(f.join(', '))}.</span>`:''}${(e.s==='nada'||e.s==='nao')&&!f.length&&op.o.length>1?`<label class="cp">Usar qual regra?<select class="f" id="pd-q">${op.o.map((o,i)=>opt(i,o[0],i===qs)).join('')}</select></label>`:''}${bt||e.pr?`<div class="bts">${bt}${e.pr?.dados?.arquivo?B('xls','Abrir planilha'):''}</div>`:''}</div>${f.length?'':`<details class="rgd"><summary>${usa?'Regra usada neste pedido':'Regras deste fornecedor'}</summary>${usa?usa.map(o=>`<div class="rgt">${esc(regT(o))}</div>`).join(''):regB(c)}<button class="lk" data-x="regras" type="button">Alterar as regras do fornecedor</button></details>`}`;
+      if(l.length!==ant){
+        const LN={pedir:'solicitou o pedido',ok:'deu o OK',voltar:'tirou o OK',nao:'marcou para não fazer'};
+        L.innerHTML=l.map(r=>r.autor&&r.tipo!=='msg'?`<div class="lnh">${esc(quemP(r))} ${LN[r.tipo]} · ${hora(r.criado_em)}</div>`:`<div class="bl${r.autor===ME.id?' eu':r.autor?'':' cl'}"><small>${esc(quemP(r))} · ${hora(r.criado_em)}</small>${r.tipo==='pronto'?`<b>Pedido pronto${valP(r)?': '+esc(valP(r)):''}</b>`:r.tipo==='digitado'?`<b>Digitado no Sysmo: pedido nº ${esc(r.dados?.nr)}</b>`:''}${r.texto?`<div>${link(r.texto)}</div>`:''}</div>`).join('')||'<p class="nada">Nenhuma mensagem ainda. Escreva aqui o que mudar neste pedido.</p>';
+        ant=l.length;L.scrollTop=L.scrollHeight;
+        const u=l.at(-1);baixa('o:'+chP(x.it,x.d));if(u&&u.autor!==ME.id&&!seen.includes('o:'+u.id))marca(['o:'+u.id]);
+      }
+      $('.sgs',d).hidden=e.s==='digitado'||e.s==='nao';$('#pd-d',d).textContent=e.s==='digitado'?'O pedido já está no Sysmo: o que for escrito aqui não muda mais o pedido.':'Vale só para este pedido. O Claude lê de tempos em tempos, então a resposta não é na hora.';
+    };
+    const anota=async(tipo,o={})=>{
+      if(ocupado)return false;ocupado=true;er('');$$('button',d).forEach(b=>b.disabled=true);
+      const visto=PLOG.reduce((m,r)=>Math.max(m,r.id),0),{error}=await sb.rpc('pedido_anotar',{item:x.it.id,dia:x.d||'x',tipo,texto:null,dados:null,visto,...o});
+      await loadPed().catch(()=>{});ocupado=false;$$('button',d).forEach(b=>b.disabled=false);draw();
+      if(error)er(erro(error,'Não foi possível gravar. Confira a conexão e tente de novo.'));return!error;
+    };
+    const envia=async()=>{const t=T.value.trim();if(!t)return T.focus();if(await anota('msg',{texto:t})){T.value='';T.focus()}};
+    T.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();envia()}});
+    d.addEventListener('change',e=>{if(e.target.id==='pd-q')rq=+e.target.value});
+    d.addEventListener('click',async e=>{
+      const g=e.target.closest('[data-sg]');if(g){T.value=(T.value.trim()?T.value.trim()+'\n':'')+g.dataset.sg;T.focus();return}
+      const b=e.target.closest('[data-x]');if(!b)return;const a=b.dataset.x,l=conP(x),s=estP(l),op=opR(x.it.forn,x.d);
+      if(a==='msg')return envia();if(a==='regras')return regras(x.it.forn);if(a==='xls')return planilha(s.pr);
+      if(a==='pedir')return anota('pedir',{dados:{regras:op.o[rq??op.i][1]}});
+      if(a==='ok'&&!await certeza('Dar OK neste pedido?',`${esc(fnome(x.it.forn))}${valP(s.pr)?': '+esc(valP(s.pr)):''}. Depois do OK, o Claude digita este pedido no Sysmo.${s.dep?' <b>A última mensagem ainda não foi respondida: o pedido vai como está.</b>':''}`,'Dar OK'))return;
+      if(a==='nao'&&s.s!=='nada'&&!await certeza('Não fazer este pedido?','Ele não será digitado no Sysmo. Dá para pedir de novo depois.','Não fazer'))return;
+      anota(a);
+    });
+    TELAS.add(draw);d.addEventListener('close',()=>TELAS.delete(draw));draw();
+  });
+}
+/* da conversa para o compromisso na agenda */
+function achaP(r){const k=r.item+'|'+r.dia;for(const C of['events','tasks'])for(const it of DB[C]){if(it.forn!==r.fornecedor||(it._d||ME.id)!==r.dono||it.org)continue;const d=it.ped===k?it.d1:it.id===r.item?r.dia==='x'?it.d1:r.dia:null;if(it.ped!==k&&it.id!==r.item)continue;const x=byKey((C==='tasks'?'t:':'e:')+it.id+'|'+(d||''));if(x&&chP(it,x.d)===k)return x}return null}
+/* conversas que são comigo: da minha agenda, de quem está ligado a mim ou em que eu já entrei */
+function minhasP(){if(PEDE!=='tudo')return[];const g=new Map();for(const r of PLOG){const k=[r.item,r.dia,r.dono,r.fornecedor].join('|');g.has(k)?g.get(k).push(r):g.set(k,[r])}return[...g.values()].filter(l=>l[0].dono===ME.id||liga(l[0].dono)||l.some(r=>r.autor===ME.id)).map(l=>({l,e:estP(l)}))}
+const paraConferir=()=>minhasP().filter(o=>o.e.s==='pronto'&&!o.e.dep||o.e.s==='ok'&&o.e.dep).map(o=>({...o,x:achaP(o.l[0])})).filter(o=>o.x);
+/* avisos de quem escreveu ou mudou o pedido nas últimas 48 horas */
+const avisosP=()=>minhasP().map(o=>({...o,u:o.l.at(-1)})).filter(o=>o.u.autor!==ME.id&&['msg','pronto','ok','digitado'].includes(o.u.tipo)&&Date.now()-new Date(o.u.criado_em)<1728e5).map(o=>({...o,x:achaP(o.u)})).filter(o=>o.x).map(({u,x})=>['o:'+u.item+'|'+u.dia,'o:'+u.id,{msg:`${quemP(u)} escreveu no pedido`,pronto:'Pedido pronto para conferir',ok:`${quemP(u)} deu o OK no pedido`,digitado:'Pedido digitado no Sysmo'}[u.tipo],`${fnome(x.it.forn)} · ${x.d1?when(x):'Sem data'}`,()=>pedido(x.k)]);
 
 /* ---------- RH: a área fica em rh.js. Aqui só o resumo sem nomes (quantos atestados e prazos, hora e loja das entrevistas de hoje); vazio para quem não tem acesso ---------- */
 let RHI=null,rhL=0;
@@ -982,7 +1109,7 @@ document.addEventListener('click',e=>{
   if((b=q('[data-k]'))&&!q('.dt'))return openDetail(b.dataset.k,rc(b));
   if(b=q('[data-late]'))return dayPop(null,rc(b),true);if(b=q('[data-more]'))return dayPop(b.dataset.more,rc(b));
   if(b=q('[data-go]'))return qx(),go(b.dataset.go,'d');
-  if(b=q('[data-pm]'))return pesMenu(b,b.dataset.pm);if(b=q('[data-st]'))return setMenu(b,b.dataset.st);if(q('.fp')){if(b=q('[data-fv]')){S.fv=b.dataset.fv;save();$('#fp-l').scrollTop=0;return drawForn()}if(b=q('[data-ff]'))return ficha(b.dataset.ff);if(b=q('[data-fc]'))return cadContato(b.dataset.fc);if(b=q('[data-fm]'))return fornMenu(b,b.dataset.fm);return}if(b=q('[data-lib]'))return perfil(b.dataset.lib,{ativo:true},'Acesso liberado');
+  if(b=q('[data-pm]'))return pesMenu(b,b.dataset.pm);if(b=q('[data-st]'))return setMenu(b,b.dataset.st);if(q('.fp')){if(b=q('[data-fv]')){S.fv=b.dataset.fv;save();$('#fp-l').scrollTop=0;return drawForn()}if(b=q('[data-ff]'))return ficha(b.dataset.ff);if(b=q('[data-fc]'))return cadContato(b.dataset.fc);if(b=q('[data-fr]'))return regras(b.dataset.fr);if(b=q('[data-fm]'))return fornMenu(b,b.dataset.fm);return}if(b=q('[data-lib]'))return perfil(b.dataset.lib,{ativo:true},'Acesso liberado');
   if(b=q('[data-cm]'))return calMenu(b,b.dataset.cm);if(b=q('[data-lm]'))return listMenu(b,b.dataset.lm);
   if(b=q('[data-addp]'))return openForm(blank({kind:'t',d1:null,t1:null,para:b.dataset.addp}),rc(b));
   if(b=q('[data-addt]'))return openForm(blank({kind:'t',d1:null,t1:null,list:b.dataset.addt}),rc(b));
@@ -996,7 +1123,7 @@ document.addEventListener('contextmenu',e=>{
   const b=e.target.closest('[data-k],.tk1'),k=b&&(b.dataset.k||$('[data-k]',b).dataset.k),x=k&&canW()&&!ED&&!drag&&!$('dialog[open]')&&!b.closest('.dt')&&byKey(k);
   if(x&&itemMenu(x,{left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY}))e.preventDefault();
 });
-document.addEventListener('change',e=>{const t=e.target.dataset;if(e.target.id==='fp-d'){S.fd=e.target.value;save();$('#fp-l').scrollTop=0;drawForn()}if(t.cal){e.target.checked?delete S.hide[t.cal]:S.hide[t.cal]=1;save();render()}if(t.pes){e.target.checked?delete S.phide[t.pes]:S.phide[t.pes]=1;save();render()}if(t.list&&e.target.type==='checkbox'){e.target.checked?delete S.lhide[t.list]:S.lhide[t.list]=1;save();render()}});
+document.addEventListener('change',e=>{const t=e.target.dataset;if(e.target.id==='fp-r'){fR=e.target.value;$('#fp-l').scrollTop=0;drawForn()}if(e.target.id==='fp-d'){S.fd=e.target.value;save();$('#fp-l').scrollTop=0;drawForn()}if(t.cal){e.target.checked?delete S.hide[t.cal]:S.hide[t.cal]=1;save();render()}if(t.pes){e.target.checked?delete S.phide[t.pes]:S.phide[t.pes]=1;save();render()}if(t.list&&e.target.type==='checkbox'){e.target.checked?delete S.lhide[t.list]:S.lhide[t.list]=1;save();render()}});
 document.addEventListener('toggle',e=>{const l=e.target.dataset?.dl;if(l)e.target.open?openD.add(l):openD.delete(l)},true);
 document.addEventListener('pointerdown',e=>{if(ME.id&&innerWidth<=900&&!S.noside&&!e.target.closest('#side,.pop,dialog,#top')){S.noside=true;noClick=true;render()}});
 $('#main').addEventListener('input',e=>{if(e.target.id==='fp-q'){fQ=e.target.value.trim();$('#fp-l').scrollTop=0;drawForn()}});
@@ -1090,13 +1217,13 @@ function cartao(k,key,t,tx,ver){
 }
 const ck=c=>`c:${c.item}:${c.pessoa}`,abreN=()=>notif($('#top [data-a=notif]'));
 /* o cartão some quando o assunto já foi resolvido, aqui ou em outro aparelho */
-const vivo=k=>{if(k==='r')return RHI?.atestados>0;if(k==='q')return RHI?.prazos>0;if(k[0]==='i')return!!RHI?.entrevistas.some(o=>'i:'+o.id===k);if(k[0]==='p')return lateTasks().length+deHoje().length>0;if(k[0]==='n')return pedidos().length+novas().length+novasPor().length>0;if(k[0]==='c')return[...pedidos(),...novas()].some(o=>ck(o.c)===k)||novasPor().some(o=>'c:'+o.o.id===k);const y=byKey(k);return!!y&&!y.done};
+const vivo=k=>{if(k==='r')return RHI?.atestados>0;if(k==='q')return RHI?.prazos>0;if(k[0]==='i')return!!RHI?.entrevistas.some(o=>'i:'+o.id===k);if(k[0]==='p')return lateTasks().length+deHoje().length>0;if(k[0]==='o')return avisosP().some(o=>o[0]===k);if(k[0]==='n')return pedidos().length+novas().length+novasPor().length>0;if(k[0]==='c')return[...pedidos(),...novas()].some(o=>ck(o.c)===k)||novasPor().some(o=>'c:'+o.o.id===k);const y=byKey(k);return!!y&&!y.done};
 function remind(){
   const n=nowA();
   for(const r of $$('#rems [data-rk]'))if(!vivo(r.dataset.rk))baixa(r.dataset.rk);
-  const cs=[...pedidos().map(({c,x})=>[c,x,'p',`${gname({id:c.de})} convidou você`]),...novas().map(({c,x})=>{const eu=c.pessoa===ME.id,v=eu?c.novo_convidado:c.novo_dono;return[c,x,v,`${gname({id:eu?c.de:c.pessoa})} ${NOV[v]}`]})].map(([c,x,v,t])=>[ck(c),`${ck(c)}@${v}${c.mudou_em}`,t,`${x.title} · ${x.d1?when(x):'Sem data'}`]).concat(novasPor().map(({o,n,q,x})=>['c:'+o.id,`c:${o.id}@${n}${o._v}`,`${q} ${NOV[n]}`,`${x.title} · ${x.d1?when(x):'Sem data'}`])).filter(o=>!seen.includes(o[1]));
+  const cs=[...pedidos().map(({c,x})=>[c,x,'p',`${gname({id:c.de})} convidou você`]),...novas().map(({c,x})=>{const eu=c.pessoa===ME.id,v=eu?c.novo_convidado:c.novo_dono;return[c,x,v,`${gname({id:eu?c.de:c.pessoa})} ${NOV[v]}`]})].map(([c,x,v,t])=>[ck(c),`${ck(c)}@${v}${c.mudou_em}`,t,`${x.title} · ${x.d1?when(x):'Sem data'}`]).concat(novasPor().map(({o,n,q,x})=>['c:'+o.id,`c:${o.id}@${n}${o._v}`,`${q} ${NOV[n]}`,`${x.title} · ${x.d1?when(x):'Sem data'}`])).concat(avisosP()).filter(o=>!seen.includes(o[1]));
   /* chegou muita coisa de uma vez: um cartão só */
-  if(cs.length>3){marca(cs.slice(1).map(o=>o[1]));cartao('n',cs[0][1],`${cs.length} notificações novas`,'Convites, respostas e atividades incluídas',abreN)}else for(const o of cs)cartao(...o,abreN);
+  if(cs.length>3){marca(cs.slice(1).map(o=>o[1]));cartao('n',cs[0][1],`${cs.length} notificações novas`,'Convites, pedidos, respostas e atividades incluídas',abreN)}else for(const o of cs)cartao(...o.slice(0,4),o[4]||abreN);
   /* uma vez por dia, a partir das 7h */
   const a=lateTasks().length,h=deHoje().length;if(a+h&&lido&&nowM()>=420)cartao('p','p@'+today(),a+h>1?'Tarefas pendentes':'Tarefa pendente',[a?`${a} ${a>1?'atrasadas':'atrasada'}`:'',h?`${h} para hoje`:''].filter(Boolean).join(' e '),abreN);
   /* RH: sem nome no aviso, porque ele aparece na tela do computador */
@@ -1127,10 +1254,10 @@ async function abrir(uid){
   if(!eu)return tela('aviso','Conta sem agenda','O script banco.sql ainda não foi executado no Supabase, ou esta conta foi removida.',1);
   if(!eu.ativo)return tela('aviso','Acesso ainda não liberado','Sua conta existe, mas o responsável pela agenda precisa liberar o acesso. Depois disso, toque em Tentar de novo.',1);
   prefs();miniM=S.date;$('#conta').textContent=eu.nome.charAt(0);$('#conta').style.cssText=cv(hex(eu.cor,'#00a9e0'));tela('app');render();
-  const le=()=>loadAll().catch(e=>bar(erro(e,'Sem conexão com a agenda. O que está na tela pode estar desatualizado.'))),leF=()=>{loadForn().catch(()=>{});loadConv().catch(()=>{});loadRH(true).catch(()=>{})};
+  const le=()=>loadAll().catch(e=>bar(erro(e,'Sem conexão com a agenda. O que está na tela pode estar desatualizado.'))),leF=()=>{loadForn().catch(()=>{});loadPed().catch(()=>{});loadConv().catch(()=>{});loadRH(true).catch(()=>{})};
   leF();await le();setTimeout(()=>{convida();remind()},1500);
   /* ao vivo; a cada reconexão lê tudo de novo para não perder nada que mudou no intervalo */
-  sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'itens'},p=>p.eventType==='DELETE'?tira(p.old.id):aplica(p.new)).on('postgres_changes',{event:'*',schema:'public',table:'perfis'},()=>{const v=()=>PES.filter(p=>liga(p.id)).map(p=>p.id).join(),a=v();loadPes(ME.id).then(()=>v()===a?refresh():le(),()=>{})}).on('postgres_changes',{event:'*',schema:'public',table:'vinculos'},()=>loadPes(ME.id).then(le,()=>{})).on('postgres_changes',{event:'*',schema:'public',table:'fornecedores'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'contatos'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'convites'},convMudou).subscribe(s=>{if(s==='SUBSCRIBED'){le();leF()}});
+  sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'itens'},p=>p.eventType==='DELETE'?tira(p.old.id):aplica(p.new)).on('postgres_changes',{event:'*',schema:'public',table:'perfis'},()=>{const v=()=>PES.filter(p=>liga(p.id)).map(p=>p.id).join(),a=v();loadPes(ME.id).then(()=>v()===a?refresh():le(),()=>{})}).on('postgres_changes',{event:'*',schema:'public',table:'vinculos'},()=>loadPes(ME.id).then(le,()=>{})).on('postgres_changes',{event:'*',schema:'public',table:'fornecedores'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'contatos'},fornMudou).on('postgres_changes',{event:'*',schema:'public',table:'convites'},convMudou).on('postgres_changes',{event:'*',schema:'public',table:'fornecedor_regras'},pedMudou).on('postgres_changes',{event:'*',schema:'public',table:'pedido_log'},chegouPed).subscribe(s=>{if(s==='SUBSCRIBED'){le();leF()}});
   addEventListener('online',()=>{le();leF()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lido>60000){le();leF()}});
 }
 $('#entrar').addEventListener('submit',async e=>{
