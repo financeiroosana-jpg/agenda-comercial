@@ -16,7 +16,7 @@ async function abre({x,pr,nome,quando,visto,ok,feito}){
   if(!F)return snack('Os itens deste pedido não estão mais guardados. Escreva a correção na conversa.');
   const[n0,v0]=conta(F);let at=Math.max(0,F.findIndex(f=>f.itens.some(i=>i.q0>0))),todos=false,busca='';
   return dlg(`<div class="pdh"><div><h3 tabindex="-1">Corrigir quantidades</h3><p><b>${esc(nome)}</b> · ${esc(quando)}</p></div><button class="ib" data-x="fecha" type="button" aria-label="Fechar" title="Fechar">${ic('close')}</button></div>
-${ok?'<p class="tbv">Este pedido já tem OK. Ao salvar uma correção, ele precisa de um OK novo.</p>':''}
+${ok?'<p class="tbv">Este pedido já tem OK. Ao salvar uma correção, ele precisa de um OK novo.</p>':''}${F.some(f=>f.inv)?'<p class="tbv">Seleção inversa: sai um pedido só, no CD, com a quantidade de cada loja marcada aqui.</p>':''}
 ${F.length>1?`<div class="tbl" role="group" aria-label="Entrega">${F.map((f,i)=>`<button type="button" data-lj="${i}"><b>${esc(casa(f.loja))}</b><small></small></button>`).join('')}</div>`:''}
 <div class="tbf"><input class="f" id="tb-q" type="search" placeholder="Procurar produto ou código" aria-label="Procurar produto ou código"><label class="chk"><input type="checkbox" id="tb-t"> <span id="tb-n"></span></label></div>
 <div class="tbc"><table class="tbt"><thead><tr></tr></thead><tbody></tbody></table><p class="nada" hidden></p></div>
@@ -36,9 +36,11 @@ ${F.length>1?`<div class="tbl" role="group" aria-label="Entrega">${F.map((f,i)=>
       const f=F[at],v=soma(f),[n,t]=conta(F),m=mud().length;
       $$('tbody tr',d).forEach(r=>{const i=f.itens[r.dataset.k];r.className=(i.qt!==i.de?'mud':'')+(i.qt>0?'':' zero');const a=$('.q small',r);a.textContent=a.title=aviso(i);$('.t',r).textContent=i.qt>0?rs(i.qt*i.v):'–'});
       $$('[data-lj]',d).forEach((b,k)=>{const g=F[k],w=soma(g);b.setAttribute('aria-pressed',k===at);$('small',b).textContent=w>0?rs(w):'sem pedido';b.classList.toggle('min',w>0&&g.min>0&&w<g.min)});
-      $('#tb-s',d).innerHTML=`${F.length>1||f.min>0?`<span>${esc(casa(f.loja))}: ${rs(v)}${f.min>0?v>0&&v<f.min?` · <em>faltam ${rs(f.min-v)} para o mínimo de ${rs(f.min)}</em>`:` · mínimo ${rs(f.min)}`:''}</span>`:''}<b>Pedido inteiro: ${pl(n,'item','itens')} · ${rs(t)}</b>${m?`<span>${pl(m,'quantidade mudou','quantidades mudaram')}${Math.abs(t-v0)>=.005?` · antes ${rs(v0)}`:''}</span>`:''}`;
+      $('#tb-s',d).innerHTML=`${F.length>1||f.min>0?`<span>${esc(casa(f.loja))}: ${rs(v)}${f.min>0?v>0&&v<f.min?` · <em>faltam ${rs(f.min-v)} para o mínimo de ${rs(f.min)}</em>`:` · mínimo ${rs(f.min)}`:''}</span>`:''}<b>Pedido inteiro: ${pl(n,'item','itens')} · ${rs(t)}</b>${minT()}${m?`<span>${pl(m,'quantidade mudou','quantidades mudaram')}${Math.abs(t-v0)>=.005?` · antes ${rs(v0)}`:''}</span>`:''}`;
       const b=$('[data-x=salva]',d);b.disabled=ocupado||!m||!n;b.title=!n&&m?'Ficou tudo em zero. Se não for pedir, use Não fazer.':'';
     };
+    /* na seleção inversa o mínimo vale para o pedido do CD, somando as lojas */
+    const minT=()=>{const l=F.filter(f=>f.inv),m=l[0]?.minT||0,v=Math.round(l.reduce((t,f)=>t+soma(f),0)*100)/100;return m>0?`<span>${v>0&&v<m?`<em>faltam ${rs(m-v)} para o mínimo de ${rs(m)} do pedido do CD</em>`:`mínimo do pedido do CD: ${rs(m)}`}</span>`:''};
     const poe=(r,v,campo)=>{const i=F[at].itens[r.dataset.k];i.qt=Math.max(0,Math.min(99999,v));if(campo)$('input',r).value=i.qt;er('');pinta()};
     const sair=async()=>{if(ocupado)return;const m=mud().length;if(!m||await certeza('Descartar a correção?',`${pl(m,'quantidade mudada não foi salva','quantidades mudadas não foram salvas')}.`,'Descartar'))d.close()};
     d.addEventListener('cancel',e=>{if(e.target===d){e.preventDefault();sair()}});

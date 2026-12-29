@@ -826,7 +826,7 @@ async function comprador(id){
 /* ---------- pedido de compra: regras do fornecedor, conversa e OK no compromisso. Só para o Comercial, compradores e masters (quem decide é o banco, privado.compras) ---------- */
 let PEDE='',REG=new Map(),PLOG=[],pSeq=0,rT=0;
 const LJ=['Matriz','Guarani','Vila Rosa','Mercado Roselândia','Frederico Linck','Jamaica','Produção'],WC=['dom','seg','ter','qua','qui','sex','sáb'];
-const FQ=[['semanal','Toda semana'],['quinzenal','A cada 15 dias'],['mensal','Uma vez por mês'],['avulso','Quando precisar']],DT=[['loja','Em cada loja'],['cd','No CD']],min1=t=>t[0].toLowerCase()+t.slice(1),FM=[['avisar','Avisar e esperar a decisão'],['completar','Completar com o que mais vende'],['esperar','Deixar para o próximo pedido']];
+const FQ=[['semanal','Toda semana'],['quinzenal','A cada 15 dias'],['mensal','Uma vez por mês'],['avulso','Quando precisar']],DT=[['loja','Em cada loja'],['cd','No CD'],['inv','No CD, dividido por loja (seleção inversa)']],min1=t=>t[0].toLowerCase()+t.slice(1),FM=[['avisar','Avisar e esperar a decisão'],['completar','Completar com o que mais vende'],['esperar','Deixar para o próximo pedido']];
 const rs=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),nm=(l,k)=>l.find(o=>o[0]===k)?.[1]||'',pl=(n,a,b)=>`${n} ${n===1?a:b}`;
 const fHo=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}),hora=t=>fHo.format(new Date(t)).replace(',',' às');
 async function loadPed(){
