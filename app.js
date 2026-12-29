@@ -893,11 +893,14 @@ function sitP(e){if(e.resp&&(e.s==='pedir'||e.s==='pronto'&&e.dep))return['O Cla
   nada:['Pedido ainda não solicitado','','' ],
   pedir:['Pedido solicitado',`${q} pediu em ${h}. O Claude monta e avisa aqui.`,'an'],
   pronto:e.dep?['Correção enviada','O Claude vai ler a mensagem e refazer o pedido.','an']:[e.pr?.autor?`Pedido corrigido por ${quemP(e.pr)==='Você'?'você':quemP(e.pr)}: falta o OK`:'Pedido pronto para conferir',valP(e.pr),'at'],
-  ok:e.dep?['OK suspenso','Alguém escreveu depois do OK. O pedido só é digitado com um novo OK.','at']:['Pedido aprovado',`OK de ${q==='Você'?'você':q} em ${h}. Falta digitar no Sysmo.`,'bom'],
+  ok:e.dep?['OK suspenso','Alguém escreveu depois do OK. O pedido só é digitado com um novo OK.','at']:['Pedido aprovado',`OK de ${q==='Você'?'você':q} em ${h}. ${okT(e.u)?okT(e.u)[0].toUpperCase()+okT(e.u).slice(1)+'. ':''}Falta digitar no Sysmo.`,'bom'],
   nao:['Não fazer este pedido',`${q} marcou em ${h}.`,''],
   digitado:['Pedido digitado no Sysmo',`Nº ${e.u?.dados?.nr||''} · ${h}`,'bom']}[e.s]}
 const pedR=x=>{const l=conP(x),e=estP(l),[t,s]=sitP(e),m=l.at(-1);return`<div class="pdr"><div>${esc(t)}${m?.tipo==='msg'?`<small>${esc(quemP(m))}: ${esc(m.texto.slice(0,90))}</small>`:s?`<small>${esc(s)}</small>`:''}</div><button class="btn${e.s==='pronto'&&!e.dep?' fill':' line'}" data-x="ped">${e.s==='pronto'&&!e.dep?'Conferir':e.s==='nada'?'Fazer pedido':'Abrir'}</button></div>`};
 const TAB=window.telaTabela?.({$,$$,esc,ic,dlg,rs,pl,snack,certeza,erro,sb:()=>sb});
+/* pagamento e entrega que vão no OK, para quem digita no Sysmo */
+const okT=r=>[r?.dados?.entrega?`entrega em ${r.dados.entrega.slice(8)}/${r.dados.entrega.slice(5,7)}`:'',r?.dados?.pgto?`pagamento: ${r.dados.pgto}`:''].filter(Boolean).join(' · ');
+const okD=(p,a)=>dlg(`<h3>Dar OK neste pedido?</h3><p>${p}</p><label class="cp">Previsão de entrega<input class="f" type="date" id="ok-e" min="${today()}" max="${add(today(),180)}" value="${a?.entrega>=today()?a.entrega:''}"></label><label class="cp">Pagamento<input class="f" id="ok-p" maxlength="80" placeholder="Ex.: boleto 28 dias" value="${esc(a?.pgto||'')}"></label><p>Em branco, fica o padrão do Sysmo para este fornecedor.</p><div class="err" id="ok-x" role="alert"></div><div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok">Dar OK</button></div>`,d=>{d.get=v=>{if(!v)return null;const e=$('#ok-e',d),p=$('#ok-p',d).value.trim();if(!e.checkValidity()){$('#ok-x',d).textContent='Confira a previsão de entrega: de hoje até 180 dias.';return}return{...(e.value?{entrega:e.value}:{}),...(p?{pgto:p}:{})}}});
 /* o que a pessoa corrigiu: produto, loja, de quanto para quanto */
 const corP=r=>{const m=r.dados?.mud||[];return`<details class="cor"${m.length<4?' open':''}><summary>${esc(quemP(r))} corrigiu ${pl(m.length,'quantidade','quantidades')} · ${hora(r.criado_em)}</summary>${m.map(([lj,,n,a,b])=>`<div>${esc(n)} <small>${esc(lj)}</small> <b>${a} → ${b}</b></div>`).join('')}<div>Ficou: ${esc(valP(r))}</div></details>`};
 async function planilha(r){
@@ -918,7 +921,7 @@ function pedido(k){
       $('#pd-s',d).innerHTML=`<div class="sit ${tom}"><b>${esc(t)}</b>${s?`<span>${esc(s)}</span>`:''}${(e.s==='nada'||e.s==='nao')&&f.length?`<span>Para gerar, falta preencher: ${esc(f.join(', '))}.</span>`:''}${(e.s==='nada'||e.s==='nao')&&!f.length&&op.o.length>1?`<label class="cp">Usar qual regra?<select class="f" id="pd-q">${op.o.map((o,i)=>opt(i,o[0],i===qs)).join('')}</select></label>`:''}${bt||e.pr?`<div class="bts">${bt}${TAB?.base(e.pr)&&(e.s==='pronto'||e.s==='ok')?B('tab','Corrigir quantidades'):''}${e.pr?.dados?.arquivo?B('xls','Abrir planilha'):''}</div>`:''}</div>${f.length?'':`<details class="rgd"><summary>${usa?'Regra usada neste pedido':'Regras deste fornecedor'}</summary>${usa?usa.map(o=>`<div class="rgt">${esc(regT(o))}</div>`).join(''):regB(c)}<button class="lk" data-x="regras" type="button">Alterar as regras do fornecedor</button></details>`}`;
       if(l.length!==ant){
         const LN={pedir:'solicitou o pedido',ok:'deu o OK',voltar:'tirou o OK',nao:'marcou para não fazer'};
-        L.innerHTML=l.map(r=>r.autor&&r.tipo==='pronto'?corP(r):r.autor&&r.tipo!=='msg'?`<div class="lnh">${esc(quemP(r))} ${LN[r.tipo]} · ${hora(r.criado_em)}</div>`:`<div class="bl${r.autor===ME.id?' eu':r.autor?'':' cl'}"><small>${esc(quemP(r))} · ${hora(r.criado_em)}</small>${r.tipo==='pronto'?`<b>Pedido pronto${valP(r)?': '+esc(valP(r)):''}</b>`:r.tipo==='digitado'?`<b>Digitado no Sysmo: pedido nº ${esc(r.dados?.nr)}</b>`:''}${r.texto?`<div>${link(r.texto)}</div>`:''}</div>`).join('')||'<p class="nada">Nenhuma mensagem ainda. Escreva aqui o que mudar neste pedido.</p>';
+        L.innerHTML=l.map(r=>r.autor&&r.tipo==='pronto'?corP(r):r.autor&&r.tipo!=='msg'?`<div class="lnh">${esc(quemP(r))} ${LN[r.tipo]} · ${hora(r.criado_em)}${r.tipo==='ok'&&okT(r)?`<br>${esc(okT(r))}`:''}</div>`:`<div class="bl${r.autor===ME.id?' eu':r.autor?'':' cl'}"><small>${esc(quemP(r))} · ${hora(r.criado_em)}</small>${r.tipo==='pronto'?`<b>Pedido pronto${valP(r)?': '+esc(valP(r)):''}</b>`:r.tipo==='digitado'?`<b>Digitado no Sysmo: pedido nº ${esc(r.dados?.nr)}</b>`:''}${r.texto?`<div>${link(r.texto)}</div>`:''}</div>`).join('')||'<p class="nada">Nenhuma mensagem ainda. Escreva aqui o que mudar neste pedido.</p>';
         ant=l.length;L.scrollTop=L.scrollHeight;
         const u=l.at(-1);baixa('o:'+chP(x.it,x.d));if(u&&u.autor!==ME.id&&!seen.includes('o:'+u.id))marca(['o:'+u.id]);
       }
@@ -939,7 +942,7 @@ function pedido(k){
       if(a==='msg')return envia();if(a==='regras')return regras(x.it.forn);if(a==='xls')return planilha(s.pr);
       if(a==='tab')return TAB.abre({x,pr:s.pr,nome:fnome(x.it.forn),quando:x.d1?when(x):'Sem data',visto:l.at(-1).id,ok:s.s==='ok',feito:()=>loadPed().catch(()=>{})});
       if(a==='pedir')return anota('pedir',{dados:{regras:op.o[rq??op.i][1]}});
-      if(a==='ok'&&!await certeza('Dar OK neste pedido?',`${esc(fnome(x.it.forn))}${valP(s.pr)?': '+esc(valP(s.pr)):''}. Depois do OK, o pedido fica liberado para digitar no Sysmo.${s.dep?' <b>A última mensagem ainda não foi respondida: o pedido vai como está.</b>':''}`,'Dar OK'))return;
+      if(a==='ok'){const o=await okD(`${esc(fnome(x.it.forn))}${valP(s.pr)?': '+esc(valP(s.pr)):''}. Depois do OK, o pedido fica liberado para digitar no Sysmo.${s.dep?' <b>A última mensagem ainda não foi respondida: o pedido vai como está.</b>':''}`,l.filter(r=>r.tipo==='ok').at(-1)?.dados);return o?anota('ok',{dados:Object.keys(o).length?o:null}):undefined}
       if(a==='nao'&&s.s!=='nada'&&!await certeza('Não fazer este pedido?','Ele não será digitado no Sysmo. Dá para pedir de novo depois.','Não fazer'))return;
       anota(a);
     });
