@@ -308,7 +308,7 @@ const novasPor=()=>['events','tasks'].flatMap(c=>DB[c].filter(o=>own(o)?o.por?.n
 function convX(c){const t=c.tipo==='tasks',o=norm(c.tipo,{...c.dados,done:{},id:c.item,_d:ME.id});if(!o)return null;const d=o.rec?occ(o,today(),add(today(),400))[0]||o.d1:o.d1;return t?mkT(o,d):mkE(o,d)}
 /* convite sem resposta para evento que já passou continua por uma semana */
 const pedidos=()=>CONV.filter(c=>c.pessoa===ME.id&&c.estado==='pendente').map(c=>({c,x:convX(c)})).filter(o=>o.x&&!(o.x.past&&o.x.a1<nowA()-10080)).sort((a,b)=>(a.x.a0??1e12)-(b.x.a0??1e12)),novas=()=>CONV.filter(c=>c.pessoa===ME.id?c.novo_convidado:c.novo_dono).map(c=>({c,x:convX(c)})).filter(o=>o.x);
-const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),rhN=()=>RHI?.nivel?RHI.atestados+RHI.prazos:0,conta=()=>pedidos().length+novas().length+novasPor().length+paraConferir().length+lateTasks().length+deHoje().length+rhN();
+const deHoje=()=>DB.tasks.filter(own).map(curTask).filter(x=>x&&x.d1===today()&&!x.done).sort(byTime),rhN=()=>RHI?.nivel?RHI.atestados+RHI.prazos:0,conta=()=>pedidos().length+novas().length+novasPor().length+paraConferir().length+lateTasks().length+deHoje().length+rhN()+presoH().length;
 /* como está cada convidado, para quem convidou */
 const CE={aceito:['check_circle','vai participar'],pendente:['schedule','ainda não respondeu'],recusado:['block','recusou']};
 function estadoDe(it,g,d){const c=CONV.find(c=>c.item===it.id&&c.pessoa===g.id);if(!c||!CE[c.estado])return null;if(c.tipo==='tasks'&&c.estado==='aceito')return c.feito?.[dk(it,d)]?['check_circle','concluiu']:['radio_button_unchecked','aceitou, ainda não concluiu'];return CE[c.estado]}
@@ -540,15 +540,16 @@ function notif(b){
     return`<div class="hd"><b>Notificações</b><button class="ib" data-x="close" aria-label="Fechar">${ic('close')}</button></div>
     ${sec('RH',rhN(),[[RHI?.atestados,'atestado para conferir','atestados para conferir','atestado'],[RHI?.prazos,'prazo chegando ou vencido','prazos chegando ou vencidos','prazos']].filter(o=>o[0]).map(([n,a,b,v])=>`<div class="nv ln"><button data-rhv="${v}"><span><b>${n}</b> ${n>1?b:a}</span><small>Abrir a área do RH</small></button></div>`).join(''))}${sec('Convites para responder',pd.length,pd.map(({c,x})=>{const d={...x.it,kind:x.kind,d1:x.d1,d2:x.d2,guests:[]},ch=choqueH(d,c.item);return`<div class="nv"><b>${esc(x.title)}</b><small>${esc(gname({id:c.de}))} convidou você · ${x.kind==='t'?'Tarefa':'Evento'}</small><small>${q(x)}${x.past?' · já passou':''}${x.it.rec?' · '+esc(recText(x.it.rec,x.it.d1)):''}</small>${x.it.loc?`<small>${esc(x.it.loc)}</small>`:''}${x.it.desc?`<p>${esc(x.it.desc)}</p>`:''}${ch?`<div class="choq">${ic('event_busy')}<div>${ch}</div></div>`:''}<div class="ft"><button class="btn" data-rs="recusado" data-it="${esc(c.item)}">Recusar</button><button class="btn fill" data-rs="aceito" data-it="${esc(c.item)}">Aceitar</button></div></div>`}).join(''))}
     ${sec('Novidades',nn,np.map(({o,n,q:quem,x})=>`<div class="nv ln"><button data-ver="${esc(x.k)}"><span><b>${esc(quem)}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}</small></button><button class="ib s" data-lido="${esc(o.id)}" data-ps="${esc(ME.id)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`).join('')+nv.map(({c,x})=>{const eu=c.pessoa===ME.id,n=eu?c.novo_convidado:c.novo_dono,o=DB[c.tipo].find(o=>own(o)&&raiz(o)===c.item),k=o&&(x.kind==='e'?'e:':'t:')+o.id+'|'+(x.d1||'');return`<div class="nv ln"><button${k?` data-ver="${esc(k)}"`:' disabled'}><span><b>${esc(gname({id:eu?c.de:c.pessoa}))}</b> ${NOV[n]}: ${esc(x.title)}</span><small>${q(x)}${n==='cancelou'?' · saiu da sua agenda':''}</small></button><button class="ib s" data-lido="${esc(c.item)}" data-ps="${esc(c.pessoa)}" aria-label="Marcar como lida" title="Marcar como lida">${ic('check')}</button></div>`}).join(''),nn>1?'<button class="lk" data-lido="">Marcar todas como lidas</button>':'')}
-    ${sec('Pedidos para conferir',pp.length,pp.map(({e,x})=>`<div class="nv ln"><button data-pdk="${esc(x.k)}"><span><b>${esc(fnome(x.it.forn))}</b></span><small>${esc([e.s==='ok'?'OK suspenso: há mensagem nova':valP(e.pr)||'Pedido pronto',x.tag?'Agenda de '+x.tag:'',x.d1?when(x):''].filter(Boolean).join(' · '))}</small></button></div>`).join(''))}${sec('Tarefas atrasadas',lt.length,lt.map(taskRow).join(''))}${sec('Tarefas de hoje',hj.length,hj.map(taskRow).join(''))}${sec('Tarefas sem data',sd.length,sd.map(taskRow).join(''))}
-    ${rhN()+pd.length+nn+pp.length+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
+    ${sec('Pedidos para conferir',pp.length,pp.map(({e,x})=>`<div class="nv ln"><button data-pdk="${esc(x.k)}"><span><b>${esc(fnome(x.it.forn))}</b></span><small>${esc([e.s==='ok'?'OK suspenso: há mensagem nova':valP(e.pr)||'Pedido pronto',x.tag?'Agenda de '+x.tag:'',x.d1?when(x):''].filter(Boolean).join(' · '))}</small></button></div>`).join(''))}${sec('Reservados para digitar no Sysmo',PRESAS.length,PRESAS.map(o=>`<div class="nv ln"><button data-prs="${o.id}"><span><b>${esc(o.razao)}</b></span><small>${esc(`Loja ${o.loja} · reservado há ${haT(o)}`)}${presoH().includes(o)?' · pode estar preso':''}</small></button></div>`).join(''))}${sec('Tarefas atrasadas',lt.length,lt.map(taskRow).join(''))}${sec('Tarefas de hoje',hj.length,hj.map(taskRow).join(''))}${sec('Tarefas sem data',sd.length,sd.map(taskRow).join(''))}
+    ${PRESAS.length+rhN()+pd.length+nn+pp.length+lt.length+hj.length+sd.length?'':'<p class="nada">Nenhuma notificação e nenhuma tarefa pendente.</p>'}`;
   };
   for(const r of $$('#rems [data-rk]'))if(/^[cnopqr](:|$)/.test(r.dataset.rk))baixa(r.dataset.rk); /* já está tudo aqui */
-  const p=pop(h(),'dp nt',rc(b),{end:true});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label','Notificações');p.re=()=>{const y=p.el.scrollTop;p.el.innerHTML=h();p.el.scrollTop=y;place(p)};
+  const p=pop(h(),'dp nt',rc(b),{end:true});p.el.setAttribute('role','dialog');p.el.setAttribute('aria-label','Notificações');p.re=()=>{const y=p.el.scrollTop;p.el.innerHTML=h();p.el.scrollTop=y;place(p)};loadPresas();
   p.el.addEventListener('click',e=>{
     let b;if(e.target.closest('[data-x=close]'))return closePop(p);
     if(b=e.target.closest('[data-rhv]')){closePop(p);return A.mrh(b.dataset.rhv)}
     if(b=e.target.closest('[data-pdk]'))return pedido(b.dataset.pdk);
+    if(b=e.target.closest('[data-prs]'))return soltaP(+b.dataset.prs);
     if(b=e.target.closest('[data-ver]')){const k=b.dataset.ver;return byKey(k)?openDetail(k,rc(b)):snack('Este item não está mais nesta data.')}
     if(b=e.target.closest('[data-lido]')){b.disabled=true;return lido1(b.dataset.lido,b.dataset.ps)}
     if(b=e.target.closest('[data-rs]')){const a=b.dataset.rs==='aceito';$$('[data-rs]',b.parentElement).forEach(o=>o.disabled=true);responde(b.dataset.it,b.dataset.rs,a?'Convite aceito. Já está na sua agenda.':'Convite recusado','pendente')}
@@ -831,12 +832,26 @@ const rs=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),
 const fHo=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}),hora=t=>fHo.format(new Date(t)).replace(',',' às');
 async function loadPed(){
   const n=++pSeq,u=await sb.rpc('usa_pedido');if(n!==pSeq)return;
-  if(u.error&&u.error.code!=='PGRST202')return;if(!u.data){PEDE='';REG=new Map();PLOG=[];return refresh()}
+  if(u.error&&u.error.code!=='PGRST202')return;if(!u.data){PEDE='';REG=new Map();PLOG=[];PRESAS=[];return refresh()}loadPresas();
   const[r,l]=await Promise.all([tudo('fornecedor_regras','fornecedor,cod_sysmo,obs,regras,alterado_por,alterado_em','fornecedor'),tudo('pedido_log','id,item,dia,dono,fornecedor,autor,tipo,texto,dados,criado_em','id',q=>q.gte('criado_em',add(today(),-120)))]);
   if(n!==pSeq)return;PEDE=u.data;REG=new Map(r.map(o=>[o.fornecedor,o]));PLOG=l;refresh();remind();
 }
 const pedMudou=()=>{clearTimeout(rT);rT=setTimeout(()=>loadPed().catch(()=>{}),300)};
-function chegouPed(p){if(!PEDE||p.eventType!=='INSERT'||!p.new?.id)return pedMudou();if(!PLOG.some(l=>l.id===p.new.id)){PLOG=[...PLOG,p.new].sort((a,b)=>a.id-b.id);refresh();remind()}}
+/* lojas reservadas pelo computador que digita no Sysmo. Só o master vê e solta. Com mais de uma hora, conta como aviso */
+let PRESAS=[];
+async function loadPresas(){if(!master())return;try{const{data,error}=await sb.rpc('digitar_presas');if(!error){PRESAS=data||[];refresh()}}catch{}}
+const minR=o=>Math.max(0,Math.floor((Date.now()-new Date(o.inicio))/6e4)),haT=o=>{const m=minR(o);return m<60?`${m} min`:m<1440?`${Math.floor(m/60)} h`:pl(Math.floor(m/1440),'dia','dias')},presoH=()=>PRESAS.filter(o=>minR(o)>=60);
+async function soltaP(id){
+  await loadPresas();const o=PRESAS.find(p=>p.id===id);if(!o)return snack('Esta reserva já terminou ou foi solta.');
+  const v=await dlg(`<h3 tabindex="-1" autofocus>Soltar pedido preso</h3><p><b>${esc(o.razao)}</b><br>Loja ${esc(o.loja)} (empresa ${o.empresa} no Sysmo)${o.cod?` · código ${o.cod}`:''}<br>Reservado em ${hora(o.inicio)}, há ${haT(o)}.${o.gravadas.length?`<br>Já anotadas: ${esc(o.gravadas.map(g=>`${g.loja} nº ${g.nr}`).join(', '))}.`:''}</p>
+  <div class="sit at"><b>Confira no Sysmo antes de soltar</b><span>A digitação pode ter parado depois de salvar. Procure nesta loja um pedido deste fornecedor feito a partir de ${hora(o.inicio)}. Se ele estiver lá, não solte: o pedido seria digitado de novo, em dobro. Peça para anotar o número no computador da digitação.</span></div>
+  ${minR(o)<60?'<p class="tbv" style="margin-top:10px!important">Esta reserva é recente. O computador pode estar digitando agora: olhe a tela dele antes.</p>':''}<label class="chk" style="margin-top:10px"><input type="checkbox" id="sp-c"><span>Conferi no Sysmo: este pedido não está salvo nesta loja</span></label>
+  <div class="ft"><button class="btn" data-r="">Cancelar</button><button class="btn fill" data-r="ok" disabled>Soltar</button></div>`,d=>{const c=$('#sp-c',d);c.onchange=()=>{$('.fill',d).disabled=!c.checked}});
+  if(v!=='ok')return;
+  let r;try{r=await sb.rpc('digitar_liberar',{id})}catch(e){r={error:e}}
+  await loadPresas();snack(r.error?erro(r.error,'Não foi possível soltar. Confira a conexão e tente de novo.'):r.data.fila?'Reserva solta. A loja voltou para a fila da digitação.':'Reserva solta. O pedido não voltou para a fila: confira a situação dele na agenda.');
+}
+function chegouPed(p){if(p.new?.tipo==='digitado')loadPresas();if(!PEDE||p.eventType!=='INSERT'||!p.new?.id)return pedMudou();if(!PLOG.some(l=>l.id===p.new.id)){PLOG=[...PLOG,p.new].sort((a,b)=>a.id-b.id);refresh();remind()}}
 /* o que ainda falta para dar para calcular o pedido */
 const faltaR=c=>{const r=REG.get(c),l=r?.regras||[],K=[['lojas','lojas'],['cob','Cobertura'],['ent','Lead Time']];return[...(r?.cod_sysmo?[]:['código do Sysmo']),...K.filter(([k])=>!l.length||l.some(o=>o[k]===undefined)).map(o=>o[1])]};
 const diasT=d=>d.length===7?'todos os dias':[...d].sort((a,b)=>(a||7)-(b||7)).map(i=>WC[i]).join(', ');
